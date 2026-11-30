@@ -297,7 +297,14 @@ fun RadarScope(
     )
     // Frame clock so planes glide between 5-second updates.
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) { while (true) withFrameMillis { now = System.currentTimeMillis() } }
+    val smooth = LocalSettings.current.smoothMode
+    LaunchedEffect(smooth) {
+        while (true) {
+            // 30 updates a second is plenty on slower phones.
+            if (smooth) kotlinx.coroutines.delay(33) else withFrameMillis { }
+            now = System.currentTimeMillis()
+        }
+    }
 
     val center = state.center
     val tapRadius = with(density) { 28.dp.toPx() }

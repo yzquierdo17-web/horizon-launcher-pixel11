@@ -1964,6 +1964,8 @@ private fun Modifier.glass(shape: androidx.compose.ui.graphics.Shape, highlight:
  */
 @Composable
 private fun Modifier.entrance(index: Int, openedAt: Long): Modifier {
+    // Smooth mode skips the ripple-in, so the drawer opens instantly on slower phones.
+    if (LocalSettings.current.smoothMode) return this
     val fresh = remember { System.currentTimeMillis() - openedAt < 350 }
     if (!fresh) return this
     val progress = remember { androidx.compose.animation.core.Animatable(0f) }

@@ -236,7 +236,7 @@ private fun StoryCard(vm: LauncherViewModel, s: NewsStory, images: Boolean, hear
         if (images) {
             val picture = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(24.dp))
             when {
-                image != null -> NetImage(image, 720.dp, picture, placeholder = true)
+                image != null -> NetImage(image, if (LocalSettings.current.smoothMode) 420.dp else 720.dp, picture, placeholder = true)
                 resolved == null -> Box(picture.background(LocalInk.current.copy(alpha = 0.05f)))
             }
         }

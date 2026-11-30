@@ -177,6 +177,14 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         // Keeps the emoji battery widget and previews current.
         EmojiBatteryPrefs.load(app)
         BatteryHub.start(app)
+        // First run on this phone: budget phones (like the Moto G Power) start in smooth mode.
+        if (!_settings.value.deviceChecked) {
+            val modest = DeviceProfile.isModest(app)
+            updateSettings {
+                if (modest) it.copy(deviceChecked = true, smoothMode = true, wallpaperBlur = false, parallax = false)
+                else it.copy(deviceChecked = true)
+            }
+        }
     }
 
     override fun onCleared() {

@@ -143,6 +143,18 @@ fun SettingsScreen(
             }
             item {
                 ToggleRow(
+                    "Smooth mode",
+                    "Lighter effects for faster scrolling on " + DeviceProfile.name() +
+                        if (DeviceProfile.isModest(context)) " (on by default for this phone)" else "",
+                    s.smoothMode,
+                ) { v ->
+                    vm.updateSettings {
+                        if (v) it.copy(smoothMode = true, wallpaperBlur = false, parallax = false) else it.copy(smoothMode = false)
+                    }
+                }
+            }
+            item {
+                ToggleRow(
                     "Wallpaper glides with pages",
                     "Moves your wallpaper as you swipe Home pages. Shows with wide or live wallpapers",
                     s.parallax,
@@ -171,7 +183,7 @@ fun SettingsScreen(
                 }
             }
             item {
-                ToggleRow("Themed icons", "Tint icons to match your wallpaper, like Pixel", s.themedIcons) { v ->
+                ToggleRow("Themed icons", "Tint icons to match your wallpaper", s.themedIcons) { v ->
                     vm.updateSettings { it.copy(themedIcons = v) }
                 }
             }
@@ -227,7 +239,7 @@ fun SettingsScreen(
                 ToggleRow(
                     "Only the dial on the lock screen",
                     if (lockDial && !overlayOn) "Needs Show over all apps (Dynamic Island, step 1) to be on"
-                    else "Covers Pixel's own clock with Horizon's dial. Swipe up to unlock; pull down for notifications",
+                    else "Covers your phone's own clock with Horizon's dial. Swipe up to unlock; pull down for notifications",
                     lockDial,
                 ) { v ->
                     lockDial = v
@@ -667,7 +679,7 @@ fun SettingsScreen(
 }
 
 object BuildConfigVersion {
-    const val NAME = "0.24.1"
+    const val NAME = "0.25"
 }
 
 @Composable
