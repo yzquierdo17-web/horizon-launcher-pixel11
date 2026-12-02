@@ -210,6 +210,8 @@ data class LauncherSettings(
     val parallax: Boolean = true,
     /** Lighter effects for budget phones: no wallpaper blur, parallax or drawer ripple; smaller pictures. */
     val smoothMode: Boolean = false,
+    /** How easily swipes and pinches trigger: "low", "medium" (default) or "high". */
+    val gestureSensitivity: String = "medium",
     /** Horizon has looked at this phone once and picked smooth mode or not. */
     val deviceChecked: Boolean = false,
     /** ClockFace id (large, compact, dial, dial_min, dial_bold, dial_outline, stacked, words). */
@@ -312,6 +314,7 @@ data class LauncherSettings(
         .put("theme", theme)
         .put("parallax", parallax)
         .put("smooth", smoothMode)
+        .put("gSens", gestureSensitivity)
         .put("deviceChecked", deviceChecked)
         .put("clockFace", clockFace)
         .put("labelSize", labelSize)
@@ -388,6 +391,7 @@ data class LauncherSettings(
                 theme = o.optString("theme", "wallpaper"),
                 parallax = o.optBoolean("parallax", true),
                 smoothMode = o.optBoolean("smooth", false),
+                gestureSensitivity = o.optString("gSens", "medium"),
                 deviceChecked = o.optBoolean("deviceChecked", false),
                 // Older settings only had the Large / Compact / Dial switches.
                 clockFace = o.optString(

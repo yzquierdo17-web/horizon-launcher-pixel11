@@ -95,14 +95,15 @@ class TodayController(private val scope: CoroutineScope) {
 
     fun dragBy(dx: Float) {
         job?.cancel()
-        progress = (progress + dx / width).coerceIn(0f, 1f)
+        progress = (progress + dx / (width * GestureTuning.factor)).coerceIn(0f, 1f)
     }
 
     fun settle(velocityX: Float) {
+        val k = GestureTuning.factor
         val target = when {
-            velocityX > 900f -> 1f
-            velocityX < -900f -> 0f
-            progress > 0.4f -> 1f
+            velocityX > 900f * k -> 1f
+            velocityX < -900f * k -> 0f
+            progress > (0.4f * k).coerceAtMost(0.6f) -> 1f
             else -> 0f
         }
         animateTo(target)

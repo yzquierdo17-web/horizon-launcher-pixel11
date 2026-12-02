@@ -81,6 +81,30 @@ fun LazyListScope.moreSettings(vm: LauncherViewModel, s: LauncherSettings, apps:
     }
 
     item { Header("Gestures") }
+    item {
+        Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+            Text("Gesture sensitivity", color = LocalInk.current, fontSize = 16.sp)
+            Text(
+                "How far you need to swipe or pinch before something happens. Low ignores small, accidental swipes.",
+                color = LocalInk.current.copy(alpha = 0.6f), fontSize = 13.sp,
+            )
+            Spacer(Modifier.size(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("low" to "Low", "medium" to "Medium", "high" to "High").forEach { (id, label) ->
+                    val on = s.gestureSensitivity == id
+                    Text(
+                        label,
+                        color = if (on) MaterialTheme.colorScheme.onPrimary else LocalInk.current.copy(alpha = 0.85f),
+                        fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                        modifier = Modifier.clip(CircleShape)
+                            .background(if (on) MaterialTheme.colorScheme.primary else LocalInk.current.copy(alpha = 0.08f))
+                            .clickable { vm.updateSettings { it.copy(gestureSensitivity = id) } }
+                            .padding(horizontal = 18.dp, vertical = 9.dp),
+                    )
+                }
+            }
+        }
+    }
     HomeGesture.entries.forEach { g ->
         item(key = "gesture-${g.name}") { GestureRow(vm, g, g.current(s), apps) }
     }

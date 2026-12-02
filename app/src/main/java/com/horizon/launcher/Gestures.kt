@@ -11,7 +11,25 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.dp
 import kotlin.math.hypot
+
+/**
+ * How much movement a gesture needs. Above 1 = more movement needed (less sensitive).
+ * Medium is calmer than Horizon used to be; High matches the old, quick feel.
+ */
+object GestureTuning {
+    @Volatile var factor: Float = 1.3f
+        private set
+
+    fun set(sensitivity: String) {
+        factor = when (sensitivity) {
+            "low" -> 1.7f
+            "high" -> 0.9f
+            else -> 1.3f
+        }
+    }
+}
 
 /** Things a home-screen gesture can do. */
 enum class GestureAction(val id: String, val label: String) {
@@ -176,12 +194,14 @@ fun Modifier.twoFingerGestures(onPinch: () -> Unit, onTwoDown: () -> Unit, onTwo
                 }
             }
             if (two) {
+                val k = GestureTuning.factor
                 val dy = y - startY
                 val ratio = if (startSpan > 0f) span / startSpan else 1f
+                val travel = 70.dp.toPx() * k
                 when {
-                    ratio < 0.7f -> onPinch()
-                    dy > 160f -> onTwoDown()
-                    dy < -160f -> onTwoUp()
+                    ratio < (1f - 0.3f * k).coerceAtLeast(0.4f) -> onPinch()
+                    dy > travel -> onTwoDown()
+                    dy < -travel -> onTwoUp()
                 }
             }
         }

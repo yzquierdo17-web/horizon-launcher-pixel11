@@ -117,7 +117,7 @@ private fun barGestures(style: EmojiBatteryStyle): Modifier {
                 onDragStart = { dx = 0f; dy = 0f },
                 onDrag = { change, amount -> change.consume(); dx += amount.x; dy += amount.y },
                 onDragEnd = {
-                    val min = 40.dp.toPx()
+                    val min = 40.dp.toPx() * GestureTuning.factor
                     when {
                         dy > min && abs(dy) > abs(dx) -> runBarAction(context, s.barSwipeDown)
                         dx < -min && abs(dx) > abs(dy) -> runBarAction(context, s.barSwipeLeft)

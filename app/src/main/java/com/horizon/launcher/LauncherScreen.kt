@@ -257,19 +257,29 @@ private fun LauncherContent(
     }
     val progress = drawer.value
     val screenHeightPx = with(LocalDensity.current) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
+    val density = LocalDensity.current
+    // Sensitivity: how far and how fast you have to swipe (Settings → Gestures).
+    val k = GestureTuning.factor
+    val deadZone = with(density) { 14.dp.toPx() } * k
+    var swept by remember { mutableStateOf(0f) }
     val onSwipe: (Float) -> Unit = { dy ->
-        if (!drawerOpen) scope.launch { drawer.snapTo((drawer.value - dy / (screenHeightPx * 0.6f)).coerceIn(0f, 1f)) }
+        swept += dy
+        // Small, accidental moves don't drag the drawer up at all.
+        if (!drawerOpen && kotlin.math.abs(swept) > deadZone) {
+            scope.launch { drawer.snapTo((drawer.value - dy / (screenHeightPx * 0.6f * k)).coerceIn(0f, 1f)) }
+        }
     }
     val onSwipeEnd: (Float, Float) -> Unit = { velocityY, totalDy ->
+        swept = 0f
         when {
-            drawer.value > 0.3f || (velocityY < -1200f && drawer.value > 0.02f) -> {
+            drawer.value > (0.3f * k).coerceAtMost(0.5f) || (velocityY < -1200f * k && drawer.value > 0.04f * k) -> {
                 if (!drawerOpen) view.tick()
                 vm.openDrawer()
                 scope.launch { drawer.animateTo(1f, spring(dampingRatio = 0.85f, stiffness = 420f, visibilityThreshold = 0.001f)) }
             }
             else -> {
                 scope.launch { drawer.animateTo(0f, spring(dampingRatio = 0.9f, stiffness = 500f)) }
-                if (totalDy > 120f && drawer.value < 0.05f) runGesture(view.context, vm, settings.gestureSwipeDown)
+                if (totalDy > with(density) { 60.dp.toPx() } * k && drawer.value < 0.05f) runGesture(view.context, vm, settings.gestureSwipeDown)
             }
         }
     }
@@ -724,6 +734,8 @@ private fun HomeScreen(
                 flingBehavior = PagerDefaults.flingBehavior(
                     state = pager,
                     snapAnimationSpec = spring(dampingRatio = 0.78f, stiffness = 360f),
+                    // How far a slow swipe must go before the page turns.
+                    snapPositionalThreshold = (0.5f * GestureTuning.factor).coerceIn(0.4f, 0.75f),
                 ),
                 modifier = Modifier
                     .onSizeChanged { today.width = it.width.toFloat() }

@@ -185,6 +185,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 else it.copy(deviceChecked = true)
             }
         }
+        GestureTuning.set(_settings.value.gestureSensitivity)
     }
 
     override fun onCleared() {
@@ -870,6 +871,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             refreshNews(force = true)
         }
         if (old.sportsTeams != new.sportsTeams) refreshSports(force = true)
+        GestureTuning.set(new.gestureSensitivity)
         if (old.stocks != new.stocks) refreshStocks(force = true)
         if (old.overheadAlerts != new.overheadAlerts || old.followFlight != new.followFlight) ensureFlightWatch()
     }
