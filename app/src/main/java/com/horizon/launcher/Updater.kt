@@ -56,7 +56,9 @@ class Updater(private val context: Context) {
         val build = o.optString("tag_name").removePrefix("build-").toIntOrNull() ?: return null
         val assets = o.optJSONArray("assets") ?: return null
         val apk = (0 until assets.length()).map { assets.getJSONObject(it) }
-            .firstOrNull { it.optString("name").endsWith(".apk") } ?: return null
+            // Each edition updates from its own file (Horizon.apk or Horizon-Tablet.apk).
+            .let { list -> list.firstOrNull { it.optString("name") == BuildConfig.APK_NAME } ?: list.firstOrNull { it.optString("name") == "Horizon.apk" } }
+            ?: return null
         UpdateInfo(
             build = build,
             url = apk.optString("browser_download_url"),

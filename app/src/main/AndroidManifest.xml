@@ -73,7 +73,6 @@
             android:excludeFromRecents="true"
             android:launchMode="singleInstance"
             android:taskAffinity="com.horizon.launcher.lock"
-            android:screenOrientation="portrait"
             android:theme="@style/Theme.Horizon.Lock" />
 
         <!-- Result of installing a Horizon update -->

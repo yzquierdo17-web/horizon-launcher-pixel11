@@ -137,7 +137,7 @@ fun AppCustomizeScreen(vm: LauncherViewModel, onClose: () -> Unit) {
     ) {
         Column(
             Modifier
-                .fillMaxSize()
+                .readableWidth()
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())

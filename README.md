@@ -1,6 +1,11 @@
 # Horizon Launcher
 
-A clean, minimal home screen for the Google Pixel 11 Pro XL and the Moto G Power (2026), built with Kotlin and Jetpack Compose. The same APK works on both, and on any phone with Android 10 or newer.
+A clean, minimal home screen for Android, built with Kotlin and Jetpack Compose. Two editions:
+
+- **Horizon.apk — any phone** (Android 10+): Pixel 11 Pro XL, Moto G Power and everything else. Fits the grid to your screen (4 columns on small phones, 5 on the rest), stays upright, and uses Smooth mode on budget phones. On a foldable's big inner screen it switches to the tablet layout.
+- **Horizon-Tablet.apk — tablet edition**: rotates, a 6-column home grid with an 8-app dock, a wider app drawer (up to 9 columns), a two-column Today page in landscape (your day left, Discover right), and settings in a comfortable centred column.
+
+Both are always here: `releases/latest/download/Horizon.apk` and `releases/latest/download/Horizon-Tablet.apk`. Each updates itself from its own file.
 
 **Moto G Power:** install the same Horizon.apk. On first launch Horizon spots the slower chip and turns on **Smooth mode** (no wallpaper blur, parallax or drawer ripple, smaller news pictures, lighter radar) so it stays fluid. You can switch it off in Settings → Look.
 

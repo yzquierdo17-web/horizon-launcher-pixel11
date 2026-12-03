@@ -20,7 +20,7 @@ android {
         minSdk = 29
         targetSdk = 35
         versionCode = buildNumber ?: 16
-        versionName = "0.25.1" + (buildNumber?.let { " (build $it)" } ?: "")
+        versionName = "0.26" + (buildNumber?.let { " (build $it)" } ?: "")
     }
 
     signingConfigs {
@@ -57,6 +57,24 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
+    }
+
+    // Two editions from the same code: one for any phone, and a special edition for tablets.
+    // Same app id, so your layout and settings carry over; each one updates from its own file.
+    flavorDimensions += "edition"
+    productFlavors {
+        create("phone") {
+            dimension = "edition"
+            buildConfigField("boolean", "TABLET", "false")
+            buildConfigField("String", "APK_NAME", "\"Horizon.apk\"")
+        }
+        create("tablet") {
+            dimension = "edition"
+            versionNameSuffix = " · Tablet"
+            buildConfigField("boolean", "TABLET", "true")
+            buildConfigField("String", "APK_NAME", "\"Horizon-Tablet.apk\"")
+        }
     }
 }
 

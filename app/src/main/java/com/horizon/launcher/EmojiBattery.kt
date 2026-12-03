@@ -235,7 +235,7 @@ enum class BarPreset(val label: String, val apply: (EmojiBatteryStyle) -> EmojiB
  * computer (adb shell pm grant com.horizon.launcher android.permission.WRITE_SECURE_SETTINGS).
  */
 object AutoHelper {
-    const val ADB = "adb shell pm grant com.horizon.launcher android.permission.WRITE_SECURE_SETTINGS"
+    val ADB = "adb shell pm grant ${BuildConfig.APPLICATION_ID} android.permission.WRITE_SECURE_SETTINGS"
 
     fun canSwitchItself(context: Context): Boolean =
         context.checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) == android.content.pm.PackageManager.PERMISSION_GRANTED

@@ -3,9 +3,10 @@ package com.horizon.launcher
 import org.json.JSONArray
 import org.json.JSONObject
 
-const val GRID_COLS = 5
-const val GRID_ROWS = 5
-const val MAX_DOCK = 5
+/** Home grid and dock size for this device (see DeviceLayout). */
+val GRID_COLS: Int get() = DeviceLayout.cols
+val GRID_ROWS: Int get() = DeviceLayout.rows
+val MAX_DOCK: Int get() = DeviceLayout.dock
 
 const val TYPE_APP = 0
 const val TYPE_FOLDER = 1

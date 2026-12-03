@@ -96,7 +96,7 @@ fun SettingsScreen(
         LazyColumn(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 40.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
-            modifier = Modifier.navigationBarsPadding(),
+            modifier = Modifier.readableWidth().navigationBarsPadding(),
         ) {
             item { Section("Updates") }
             item {
@@ -668,7 +668,8 @@ fun SettingsScreen(
 
             item {
                 Text(
-                    "Horizon ${BuildConfigVersion.NAME} · build ${vm.updater.currentBuild()}",
+                    "Horizon ${BuildConfigVersion.NAME} · " + (if (BuildConfig.TABLET) "Tablet edition" else "Phone edition") +
+                        " · build ${vm.updater.currentBuild()} · ${DeviceLayout.cols}×${DeviceLayout.rows} grid",
                     color = LocalInk.current.copy(alpha = 0.4f),
                     fontSize = 12.sp,
                     modifier = Modifier.padding(top = 24.dp, start = 8.dp),
@@ -679,7 +680,7 @@ fun SettingsScreen(
 }
 
 object BuildConfigVersion {
-    const val NAME = "0.25.1"
+    const val NAME = "0.26"
 }
 
 @Composable

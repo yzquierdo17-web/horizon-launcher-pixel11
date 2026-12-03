@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -219,11 +221,7 @@ fun TodayPage(
             },
             modifier = Modifier.fillMaxSize().statusBarsPadding(),
         ) {
-        LazyColumn(
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 40.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = Modifier.fillMaxSize().navigationBarsPadding(),
-        ) {
+        val cards: LazyListScope.() -> Unit = {
             item {
                 Column(Modifier.padding(top = 28.dp, bottom = 6.dp)) {
                     Text(greeting, color = LocalInk.current, fontSize = 32.sp, fontWeight = FontWeight.Medium)
@@ -366,6 +364,8 @@ fun TodayPage(
                 FlightsTodayCard(vm) { vm.showOverlay(LauncherViewModel.Overlay.Radar) }
             }
 
+        }
+        val discover: LazyListScope.() -> Unit = {
             newsSection(vm, settings, news, newsLoading, newsUi)
 
             item {
@@ -375,7 +375,36 @@ fun TodayPage(
                     fontSize = 12.sp,
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 )
+            }        }
+        val pad = PaddingValues(start = 20.dp, end = 20.dp, bottom = 40.dp)
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().navigationBarsPadding()) {
+            if (maxWidth >= 840.dp) {
+                // Tablets and wide screens: your day on the left, Discover on the right.
+                Row(Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        contentPadding = pad,
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        content = cards,
+                    )
+                    LazyColumn(
+                        contentPadding = PaddingValues(start = 4.dp, end = 20.dp, bottom = 40.dp, top = 28.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = Modifier.weight(1.25f).fillMaxHeight(),
+                        content = discover,
+                    )
+                }
+            } else {
+                LazyColumn(
+                    contentPadding = pad,
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    cards()
+                    discover()
+                }
             }
+        }
         }
         }
     }
