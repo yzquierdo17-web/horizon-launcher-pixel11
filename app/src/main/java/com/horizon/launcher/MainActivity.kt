@@ -45,6 +45,19 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Grid and dock size for this screen; must be known before the layout loads.
+        DeviceLayout.init(this)
+        // Phones stay upright; tablets (and big foldable screens) can rotate.
+        requestedOrientation = if (DeviceLayout.tablet) {
+            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        } else {
+            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
+        // Opened from the Compass tile or a flight notification while Horizon wasn't running.
+        when (intent?.getStringExtra(EXTRA_OPEN)) {
+            "compass" -> vm.showOverlay(LauncherViewModel.Overlay.Compass)
+            "radar" -> vm.showOverlay(LauncherViewModel.Overlay.Radar)
+        }
         pendingWidgetId = savedInstanceState?.getInt(KEY_PENDING, -1) ?: -1
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
@@ -101,9 +114,9 @@ class MainActivity : ComponentActivity() {
         val alreadyOnTop = hasWindowFocus()
         super.onNewIntent(intent)
         // Tapping a flight notification opens the radar.
-        if (intent.getStringExtra(EXTRA_OPEN) == "radar") {
-            vm.showOverlay(LauncherViewModel.Overlay.Radar)
-            return
+        when (intent.getStringExtra(EXTRA_OPEN)) {
+            "radar" -> { vm.showOverlay(LauncherViewModel.Overlay.Radar); return }
+            "compass" -> { vm.showOverlay(LauncherViewModel.Overlay.Compass); return }
         }
         vm.onHomePressed(alreadyOnTop)
     }

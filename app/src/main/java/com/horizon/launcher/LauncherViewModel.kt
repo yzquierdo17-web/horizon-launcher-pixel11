@@ -1052,7 +1052,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Full-screen helpers opened from the add wheel (or Settings, for Icon style). */
-    enum class Overlay { Wheel, AddApp, IconStyle, HiddenApps, FocusApps, Favorites, ClockFaces, Radar, Customize, EmojiBattery }
+    enum class Overlay { Wheel, AddApp, IconStyle, HiddenApps, FocusApps, Favorites, ClockFaces, Radar, Customize, EmojiBattery, Compass }
 
     /** Choose the clock face (keeps the older Compact / Dial switches in step). */
     fun setClockFace(face: ClockFace) = updateSettings {

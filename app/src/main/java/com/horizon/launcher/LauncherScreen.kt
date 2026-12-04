@@ -39,6 +39,7 @@ import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.MusicNote
@@ -529,6 +530,9 @@ private fun LauncherContent(
             }
             LauncherViewModel.Overlay.EmojiBattery -> OnSurface {
                 EmojiBatteryScreen(vm) { vm.showOverlay(null) }
+            }
+            LauncherViewModel.Overlay.Compass -> OnSurface {
+                CompassScreen(vm) { vm.showOverlay(null) }
             }
             LauncherViewModel.Overlay.Favorites -> OnSurface {
                 AppChecklistScreen(
@@ -1460,7 +1464,7 @@ private fun AppDrawer(
         Box(Modifier.weight(1f).fillMaxWidth()) {
             val showScroller = letterIndex.size > 5
             LazyVerticalGrid(
-                columns = GridCells.Fixed(if (minimal) 1 else 5),
+                columns = GridCells.Fixed(if (minimal) 1 else DeviceLayout.drawerColumns(LocalConfiguration.current.screenWidthDp)),
                 state = grid,
                 contentPadding = PaddingValues(start = 12.dp, end = if (showScroller) 30.dp else 12.dp, bottom = 32.dp),
                 modifier = Modifier
@@ -1471,6 +1475,16 @@ private fun AppDrawer(
                 if (answer != null) {
                     item(span = { GridItemSpan(maxLineSpan) }, key = "answer") {
                         AnswerCard(query = query, answer = answer)
+                    }
+                }
+                if (query.trim().length >= 3 && listOf("compass", "north", "direction", "heading", "level").any {
+                        it.startsWith(query.trim().lowercase()) || query.trim().lowercase().startsWith(it)
+                    }) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "compass") {
+                        ResultRow(Icons.Outlined.Explore, "Compass", "Heading, true north and a bubble level") {
+                            close()
+                            vm.showOverlay(LauncherViewModel.Overlay.Compass)
+                        }
                     }
                 }
                 if (query.trim().length >= 3 && listOf("emoji", "battery", "status bar", "notch").any {

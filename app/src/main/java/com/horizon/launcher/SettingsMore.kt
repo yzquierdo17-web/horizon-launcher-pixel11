@@ -59,6 +59,14 @@ import androidx.compose.ui.unit.sp
 
 /** Settings for gestures, the drawer and search, Today cards, Discover topics and flight alerts. */
 fun LazyListScope.moreSettings(vm: LauncherViewModel, s: LauncherSettings, apps: List<AppEntry>) {
+    item { Header("Compass") }
+    item {
+        Action(
+            "Open compass",
+            "Also: swipe down twice → edit tiles → drag in Compass. Or set it on a gesture, or search \"compass\".",
+        ) { vm.openSettings(false); vm.showOverlay(LauncherViewModel.Overlay.Compass) }
+    }
+
     item { Header("Emoji battery") }
     item {
         val style by EmojiBatteryPrefs.style.collectAsState()
