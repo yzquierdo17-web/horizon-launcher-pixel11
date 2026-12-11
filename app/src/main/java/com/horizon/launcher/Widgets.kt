@@ -58,6 +58,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.material.icons.outlined.OpenInFull
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.wrapContentSize
@@ -395,7 +396,7 @@ private fun androidx.compose.foundation.layout.BoxScope.ResizeFrame(
                 .clip(CircleShape)
                 .background(primary)
                 .pointerInput(Unit) {
-                    androidx.compose.foundation.gestures.detectDragGestures(
+                    detectDragGestures(
                         onDragEnd = { done(latest.first, latest.second); dx = 0f; dy = 0f },
                         onDragCancel = { dx = 0f; dy = 0f },
                     ) { change, amount ->
