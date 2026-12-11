@@ -108,6 +108,30 @@ class IconPack private constructor(
         return runCatching { ResourcesCompat.getDrawable(res, id, null) }.getOrNull()
     }
 
+    /** Any icon in the pack, by its drawable name. */
+    fun icon(name: String): Drawable? = drawable(name)
+
+    /**
+     * Every icon the pack offers, for picking one by hand: its drawable.xml list when it has
+     * one, otherwise every icon it maps to an app.
+     */
+    fun allIconNames(): List<String> {
+        val names = LinkedHashSet<String>()
+        runCatching {
+            val id = res.getIdentifier("drawable", "xml", pkg)
+            if (id != 0) {
+                val p = res.getXml(id)
+                while (p.next() != XmlPullParser.END_DOCUMENT) {
+                    if (p.eventType == XmlPullParser.START_TAG && p.name == "item") {
+                        p.getAttributeValue(null, "drawable")?.takeIf { it.isNotBlank() }?.let(names::add)
+                    }
+                }
+            }
+        }
+        if (names.isEmpty()) names.addAll(map.values)
+        return names.toList()
+    }
+
     /** The pack's own icon for this app, if it has one. */
     fun iconFor(component: android.content.ComponentName): Drawable? {
         val name = map[component.flattenToString()] ?: map[component.packageName] ?: return null
@@ -196,6 +220,9 @@ class IconRenderer(
                 ?: (raw ?: info.getBadgedIcon(0)).toBitmap(px, px)
         return if (info.user == me) base else badge(base, info)
     }
+
+    /** An icon you picked from an icon pack: drawn as the pack made it. */
+    fun fromDrawable(d: Drawable): Bitmap = d.toBitmap(px, px)
 
     /** A picture you picked for an app: cropped to a square and cut to the icon shape. */
     fun custom(src: Bitmap): Bitmap {

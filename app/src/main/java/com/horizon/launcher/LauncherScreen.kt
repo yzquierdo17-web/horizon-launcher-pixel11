@@ -170,12 +170,15 @@ fun LauncherScreen(
     val focusActive by vm.focusActive.collectAsState()
     val focusKeys = if (focusActive) settings.focusApps else emptySet()
     val font = if (settings.appFont == "system") null else InterFamily
-    val look = HorizonLook.of(settings.theme)
+    // Automatic theme: the day look after sunrise, the night look after sunset.
+    val daytime by vm.daytime.collectAsState()
+    val themeId = if (settings.autoTheme) (if (daytime) settings.dayTheme else settings.nightTheme) else settings.theme
+    val look = HorizonLook.of(themeId)
     val baseColors = MaterialTheme.colorScheme
     val themeContext = LocalContext.current
     val colors = remember(look, baseColors) { colorSchemeFor(look, themeContext, baseColors) }
     CompositionLocalProvider(
-        LocalSettings provides settings,
+        LocalSettings provides settings.copy(theme = themeId),
         LocalAppShortcuts provides shortcuts,
         LocalFocusKeys provides focusKeys,
         LocalAppFont provides font,
@@ -210,10 +213,13 @@ private fun LauncherContent(
     val overlay by vm.overlay.collectAsState()
 
     val drag = remember { DragController() }
+    val lockNow by rememberUpdatedState(settings.homeLocked)
+    drag.isLocked = { lockNow }
+    drag.onLocked = { vm.toast("Home screen is locked · Settings → Look to unlock") }
     val view = LocalView.current
 
     // Light panels (Paper theme) need dark status-bar icons; everything else keeps white ones.
-    val lightPanel = HorizonLook.of(settings.theme).isLight &&
+    val lightPanel = HorizonLook.of(LocalSettings.current.theme).isLight &&
         (drawerOpen || settingsOpen || openFolderId != null || pickerOpen ||
             (overlay != null && overlay != LauncherViewModel.Overlay.Wheel))
     SideEffect {
@@ -534,6 +540,9 @@ private fun LauncherContent(
             LauncherViewModel.Overlay.Compass -> OnSurface {
                 CompassScreen(vm) { vm.showOverlay(null) }
             }
+            LauncherViewModel.Overlay.Note -> OnSurface {
+                NoteScreen(vm) { vm.showOverlay(null) }
+            }
             LauncherViewModel.Overlay.Favorites -> OnSurface {
                 AppChecklistScreen(
                     title = "Favourites",
@@ -550,6 +559,14 @@ private fun LauncherContent(
             }
             null -> Unit
         }
+        // Undo for 10 seconds after removing something or resetting.
+        UndoBar(
+            vm,
+            Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(start = 16.dp, end = 16.dp, bottom = 120.dp),
+        )
         // Emoji battery is on by default; ask for its one switch right here on the home screen.
         val askHelper by vm.helperPrompt.collectAsState()
         if (askHelper && overlay == null) {
@@ -1475,6 +1492,16 @@ private fun AppDrawer(
                 if (answer != null) {
                     item(span = { GridItemSpan(maxLineSpan) }, key = "answer") {
                         AnswerCard(query = query, answer = answer)
+                    }
+                }
+                if (query.trim().length >= 3 && listOf("note", "notes", "memo", "jot").any {
+                        it.startsWith(query.trim().lowercase()) || query.trim().lowercase().startsWith(it)
+                    }) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "note") {
+                        ResultRow(Icons.Outlined.Edit, "New note", "Saved on your Today page") {
+                            close()
+                            vm.newNote()
+                        }
                     }
                 }
                 if (query.trim().length >= 3 && listOf("compass", "north", "direction", "heading", "level").any {

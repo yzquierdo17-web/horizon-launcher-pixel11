@@ -30,6 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +48,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.core.graphics.drawable.toBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -197,6 +200,24 @@ fun AppCustomizeScreen(vm: LauncherViewModel, onClose: () -> Unit) {
                     Text("Pick any picture; it's cut to your icon shape", color = LocalInk.current.copy(alpha = 0.6f), fontSize = 13.sp)
                 }
             }
+            var packPicker by remember { mutableStateOf(false) }
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                    .clickable { packPicker = true }
+                    .padding(horizontal = 8.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Outlined.Palette, null, tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(14.dp))
+                Column {
+                    Text("Choose from an icon pack", color = LocalInk.current, fontSize = 16.sp)
+                    Text("Any icon from the packs you have installed", color = LocalInk.current.copy(alpha = 0.6f), fontSize = 13.sp)
+                }
+            }
+            if (packPicker) IconPackPicker(onDismiss = { packPicker = false }) { pkg, name ->
+                packPicker = false
+                vm.setIconFromPack(app.key, pkg, name)
+            }
             if (changed) Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
                     .clickable { vm.resetApp(app.key); name = app.originalLabel }
@@ -223,4 +244,77 @@ fun AppCustomizeScreen(vm: LauncherViewModel, onClose: () -> Unit) {
             Spacer(Modifier.height(24.dp))
         }
     }
+}
+
+
+/** Pick an icon pack, then any icon in it (with search). */
+@Composable
+private fun IconPackPicker(onDismiss: () -> Unit, onPick: (String, String) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val packs = remember { installedIconPacks(context) }
+    var chosen by remember { mutableStateOf<IconPackInfo?>(packs.singleOrNull()) }
+    var query by remember { mutableStateOf("") }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Cancel") } },
+        title = { Text(chosen?.label ?: "Icon packs") },
+        text = {
+            val p = chosen
+            when {
+                packs.isEmpty() -> Text("No icon packs installed. Get one from the Play Store (search \"icon pack\"), then come back.")
+                p == null -> Column {
+                    packs.forEach { info ->
+                        Text(
+                            info.label, fontSize = 16.sp,
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { chosen = info }.padding(vertical = 12.dp, horizontal = 4.dp),
+                        )
+                    }
+                }
+                else -> {
+                    val loaded by androidx.compose.runtime.produceState<Pair<IconPack?, List<String>>?>(null, p.packageName) {
+                        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            val pack = IconPack.load(context, p.packageName)
+                            pack to (pack?.allIconNames() ?: emptyList())
+                        }
+                    }
+                    Column {
+                        OutlinedTextField(
+                            value = query, onValueChange = { query = it }, singleLine = true,
+                            placeholder = { Text("Search icons") }, modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        val l = loaded
+                        if (l == null) {
+                            androidx.compose.material3.CircularProgressIndicator(Modifier.padding(16.dp).size(24.dp), strokeWidth = 2.dp)
+                        } else {
+                            val (pack, names) = l
+                            val shown = remember(names, query) {
+                                names.filter { query.isBlank() || it.contains(query.trim().replace(' ', '_'), ignoreCase = true) }.take(400)
+                            }
+                            androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                                columns = androidx.compose.foundation.lazy.grid.GridCells.Adaptive(56.dp),
+                                modifier = Modifier.height(380.dp),
+                            ) {
+                                items(shown.size) { i ->
+                                    val name = shown[i]
+                                    val bmp by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, name) {
+                                        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                            runCatching { pack?.icon(name)?.let { d -> d.toBitmap(112, 112).asImageBitmap() } }.getOrNull()
+                                        }
+                                    }
+                                    Box(
+                                        Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).clickable { onPick(p.packageName, name) }.padding(6.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        bmp?.let { androidx.compose.foundation.Image(it, name, Modifier.fillMaxSize()) }
+                                    }
+                                }
+                            }
+                            if (names.size > shown.size && query.isBlank()) Text("Search to see more of the ${names.size} icons", fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        },
+    )
 }

@@ -171,6 +171,11 @@ fun LauncherIcon(
 
 @Composable
 fun ItemMenu(expanded: Boolean, onDismiss: () -> Unit, actions: List<MenuAction>) {
+    // Home screen locked: no removing or resizing from these menus.
+    val locked = LocalSettings.current.homeLocked
+    val actions = if (!locked) actions else actions.filterNot { a ->
+        a.label.startsWith("Remove") || a.label == "Resize" || a.label == "Pick a size" || a.label.startsWith("Add widget to stack")
+    }
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         actions.forEachIndexed { i, action ->
             if (i > 0 && actions[i - 1].isShortcut && !action.isShortcut) {

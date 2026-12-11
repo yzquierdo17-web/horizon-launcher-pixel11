@@ -356,7 +356,11 @@ fun TodayPage(
                 }
             }
 
+            if (settings.weatherAlerts) item(key = "wx-alerts") { AlertsCard(vm) }
             if (settings.showNowPlaying) item(key = "now-playing") { NowPlayingCard() }
+            if (settings.showNotes) item(key = "notes") { NotesCard(vm) }
+            if (settings.showScreenTime) item(key = "screen-time") { ScreenTimeCard(vm) }
+            if (settings.showBatteryHealth) item(key = "battery-health") { BatteryHealthCard() }
             if (settings.sportsTeams.isNotEmpty()) item(key = "sports") { SportsCard(vm) }
             if (settings.stocks.isNotEmpty()) item(key = "stocks") { StocksCard(vm) }
 

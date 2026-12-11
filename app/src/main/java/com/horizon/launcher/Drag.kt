@@ -42,6 +42,10 @@ class DragController {
 
     val active: Boolean get() = payload != null
 
+    /** Set by the home screen: true while "Lock home screen" is on. */
+    var isLocked: () -> Boolean = { false }
+    var onLocked: () -> Unit = {}
+
     fun start(
         payload: DragPayload,
         rootPosition: Offset,
@@ -50,6 +54,8 @@ class DragController {
         spanY: Int = 1,
         preview: @Composable () -> Unit,
     ) {
+        // Locked: nothing on the home screen moves.
+        if (isLocked()) { onLocked(); return }
         this.spanX = spanX
         this.spanY = spanY
         this.previewSize = size

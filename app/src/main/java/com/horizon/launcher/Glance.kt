@@ -22,6 +22,7 @@ import androidx.compose.material.icons.outlined.Flight
 import androidx.compose.material.icons.outlined.SportsScore
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Umbrella
+import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -72,7 +73,15 @@ fun AtAGlance(vm: LauncherViewModel, shadow: androidx.compose.ui.graphics.Shadow
     }
     val is24h = android.text.format.DateFormat.is24HourFormat(context)
     @Suppress("UNUSED_VARIABLE") val now = tick
+    val alerts by vm.alerts.collectAsState()
     val items = buildList {
+        alerts.firstOrNull()?.let { a ->
+            val until = a.ends?.let { e ->
+                " until " + Instant.ofEpochMilli(e).atZone(ZoneId.systemDefault())
+                    .format(DateTimeFormatter.ofPattern(if (is24h) "HH:mm" else "h a", Locale.getDefault()))
+            }.orEmpty()
+            add(GlanceItem(Icons.Outlined.Warning, a.event + until) { vm.openToday() })
+        }
         timer?.let { t ->
             val text = t.time?.let { at ->
                 val ms = if (t.countDown) at - System.currentTimeMillis() else System.currentTimeMillis() - at

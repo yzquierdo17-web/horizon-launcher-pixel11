@@ -42,6 +42,7 @@ enum class GestureAction(val id: String, val label: String) {
     Today("today", "Open Today"),
     Radar("radar", "Flight radar"),
     Compass("compass", "Compass"),
+    Note("note", "New note"),
     Settings("settings", "Horizon settings"),
     Wheel("wheel", "Add menu"),
     Recents("recents", "Recent apps"),
@@ -110,6 +111,7 @@ fun runGesture(context: Context, vm: LauncherViewModel, id: String) {
         GestureAction.Today -> vm.openToday()
         GestureAction.Radar -> vm.showOverlay(LauncherViewModel.Overlay.Radar)
         GestureAction.Compass -> vm.showOverlay(LauncherViewModel.Overlay.Compass)
+        GestureAction.Note -> vm.newNote()
         GestureAction.Settings -> vm.openSettings(true)
         GestureAction.Wheel -> vm.showOverlay(LauncherViewModel.Overlay.Wheel)
         GestureAction.Recents -> if (!IslandOverlayService.globalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_RECENTS)) {

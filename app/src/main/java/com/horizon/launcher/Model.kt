@@ -213,6 +213,20 @@ data class LauncherSettings(
     val smoothMode: Boolean = false,
     /** How easily swipes and pinches trigger: "low", "medium" (default) or "high". */
     val gestureSensitivity: String = "medium",
+    /** No moving, removing or resizing things on the home screen. */
+    val homeLocked: Boolean = false,
+    /** Severe weather warnings (US, National Weather Service). */
+    val weatherAlerts: Boolean = true,
+    val showScreenTime: Boolean = true,
+    val showBatteryHealth: Boolean = true,
+    val showNotes: Boolean = true,
+    /** Day theme after sunrise, night theme after sunset. */
+    val autoTheme: Boolean = false,
+    val dayTheme: String = "paper",
+    val nightTheme: String = "wallpaper",
+    /** A new wallpaper every day (Bing's picture of the day). */
+    val dailyWallpaper: Boolean = false,
+    val dailyWallpaperLock: Boolean = false,
     /** Horizon has looked at this phone once and picked smooth mode or not. */
     val deviceChecked: Boolean = false,
     /** ClockFace id (large, compact, dial, dial_min, dial_bold, dial_outline, stacked, words). */
@@ -316,6 +330,16 @@ data class LauncherSettings(
         .put("parallax", parallax)
         .put("smooth", smoothMode)
         .put("gSens", gestureSensitivity)
+        .put("homeLocked", homeLocked)
+        .put("wxAlerts", weatherAlerts)
+        .put("screenTime", showScreenTime)
+        .put("batteryHealth", showBatteryHealth)
+        .put("showNotes", showNotes)
+        .put("autoTheme", autoTheme)
+        .put("dayTheme", dayTheme)
+        .put("nightTheme", nightTheme)
+        .put("dailyWall", dailyWallpaper)
+        .put("dailyWallLock", dailyWallpaperLock)
         .put("deviceChecked", deviceChecked)
         .put("clockFace", clockFace)
         .put("labelSize", labelSize)
@@ -393,6 +417,16 @@ data class LauncherSettings(
                 parallax = o.optBoolean("parallax", true),
                 smoothMode = o.optBoolean("smooth", false),
                 gestureSensitivity = o.optString("gSens", "medium"),
+                homeLocked = o.optBoolean("homeLocked", false),
+                weatherAlerts = o.optBoolean("wxAlerts", true),
+                showScreenTime = o.optBoolean("screenTime", true),
+                showBatteryHealth = o.optBoolean("batteryHealth", true),
+                showNotes = o.optBoolean("showNotes", true),
+                autoTheme = o.optBoolean("autoTheme", false),
+                dayTheme = o.optString("dayTheme", "paper"),
+                nightTheme = o.optString("nightTheme", "wallpaper"),
+                dailyWallpaper = o.optBoolean("dailyWall", false),
+                dailyWallpaperLock = o.optBoolean("dailyWallLock", false),
                 deviceChecked = o.optBoolean("deviceChecked", false),
                 // Older settings only had the Large / Compact / Dial switches.
                 clockFace = o.optString(

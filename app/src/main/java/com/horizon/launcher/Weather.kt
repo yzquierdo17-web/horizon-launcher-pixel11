@@ -30,6 +30,9 @@ data class Weather(
     val low: Int? = null,
     /** The next few hours, for the Today page. */
     val hourly: List<HourWeather> = emptyList(),
+    /** Today's sunrise and sunset (epoch millis), for the automatic day/night theme. */
+    val sunrise: Long? = null,
+    val sunset: Long? = null,
 ) {
     /** "41° Clear" */
     val short: String get() = "$temp° $label"
@@ -51,7 +54,7 @@ class WeatherRepository(private val context: Context) {
         val json = get(
             "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon" +
                 "&current=temperature_2m,weather_code,is_day" +
-                "&hourly=temperature_2m,weather_code,is_day,precipitation_probability&daily=temperature_2m_max,temperature_2m_min" +
+                "&hourly=temperature_2m,weather_code,is_day,precipitation_probability&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset" +
                 "&forecast_days=2&timezone=auto&temperature_unit=$unit",
         ) ?: return null
         val root = JSONObject(json)
@@ -88,6 +91,8 @@ class WeatherRepository(private val context: Context) {
             high = daily?.optJSONArray("temperature_2m_max")?.optDouble(0)?.takeIf { !it.isNaN() }?.roundToInt(),
             low = daily?.optJSONArray("temperature_2m_min")?.optDouble(0)?.takeIf { !it.isNaN() }?.roundToInt(),
             hourly = hourly,
+            sunrise = daily?.optJSONArray("sunrise")?.optString(0)?.let(::localTime),
+            sunset = daily?.optJSONArray("sunset")?.optString(0)?.let(::localTime),
         )
     }
 
@@ -174,3 +179,64 @@ data class HourWeather(
     /** Chance of rain or snow, 0–100. */
     val rain: Int = 0,
 )
+
+
+/** "2026-12-10T07:12" (local time at that place) → epoch millis on this phone's clock. */
+private fun localTime(s: String): Long? = runCatching {
+    java.time.LocalDateTime.parse(s).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+}.getOrNull()
+
+/** A severe weather warning from the US National Weather Service. */
+data class WeatherAlert(
+    val id: String,
+    /** "Winter Storm Warning" */
+    val event: String,
+    val headline: String,
+    /** "Extreme", "Severe", "Moderate", "Minor" */
+    val severity: String,
+    val ends: Long?,
+    val description: String,
+    val instruction: String,
+) {
+    val serious: Boolean get() = severity == "Extreme" || severity == "Severe"
+}
+
+/** Active alerts for a point (US only; elsewhere the service just has none). */
+object WeatherAlerts {
+    fun fetch(lat: Double, lon: Double): List<WeatherAlert>? = runCatching {
+        val url = java.net.URL(String.format(java.util.Locale.US, "https://api.weather.gov/alerts/active?point=%.4f,%.4f", lat, lon))
+        val c = url.openConnection() as java.net.HttpURLConnection
+        c.connectTimeout = 8000
+        c.readTimeout = 8000
+        // The weather service asks every app to say who it is.
+        c.setRequestProperty("User-Agent", "Horizon launcher (github.com/yzquierdo17-web/horizon-launcher-pixel11)")
+        c.setRequestProperty("Accept", "application/geo+json")
+        val body = try {
+            when (c.responseCode) {
+                in 200..299 -> c.inputStream.bufferedReader().use { it.readText() }
+                400, 404 -> return emptyList() // outside the US
+                else -> return null
+            }
+        } finally {
+            c.disconnect()
+        }
+        val features = org.json.JSONObject(body).optJSONArray("features") ?: return emptyList()
+        (0 until features.length()).mapNotNull { i ->
+            val p = features.getJSONObject(i).optJSONObject("properties") ?: return@mapNotNull null
+            if (p.optString("status") != "Actual" || p.optString("messageType") == "Cancel") return@mapNotNull null
+            val ends = (p.optString("ends").ifBlank { p.optString("expires") }).let { t ->
+                runCatching { java.time.OffsetDateTime.parse(t).toInstant().toEpochMilli() }.getOrNull()
+            }
+            WeatherAlert(
+                id = p.optString("id"),
+                event = p.optString("event"),
+                headline = p.optString("headline"),
+                severity = p.optString("severity"),
+                ends = ends,
+                description = p.optString("description").trim(),
+                instruction = p.optString("instruction").takeIf { it != "null" }.orEmpty().trim(),
+            )
+        }.filter { it.ends == null || it.ends > System.currentTimeMillis() }
+            .sortedBy { listOf("Extreme", "Severe", "Moderate", "Minor").indexOf(it.severity).let { r -> if (r < 0) 9 else r } }
+    }.getOrNull()
+}

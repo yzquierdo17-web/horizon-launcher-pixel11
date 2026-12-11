@@ -68,6 +68,12 @@ After that, every new APK installs over the last one. Without them, builds fall 
 - **Backup:** to a file or Google Drive (custom icons included), plus your phone's automatic Google backup.
 - **Emoji battery:** your battery as an emoji that changes as it drains and charges (Faces, Hearts, Cats, Animals, Moon, Weather, Plants, Food, Space, Fire, or any emoji you pick). Show it next to the camera, as a full custom status bar (time, notification icons, Wi-Fi, signal, battery, in your colour), or as a home-screen widget. Settings → Emoji battery. Also: ready-made looks (Classic, Love, Kawaii, Ocean, Neon, Sunset, Forest, Night), gradient bars, per-icon show/hide, shape, size and colour (time, notifications, Wi-Fi, signal, 4G/5G, airplane), camera styles (ring, pill, notch), status bar gestures (tap, long-press, swipes → back, home, recents, power menu, screenshot, any app…) and a charging animation.
 - **Compass:** live heading with a smooth dial, true or magnetic north, a heading you can lock onto, a bubble level, and a tick as you pass N/E/S/W. Open it from the Quick Settings tile, a gesture, the emoji status bar, or by searching "compass".
+- **Lock home screen** so nothing moves by accident, and **Undo** for 10 seconds after removing something or resetting.
+- **Severe weather alerts** (US National Weather Service) in At a Glance, on Today and as a notification.
+- **Today cards:** screen time with your top apps, battery health (temperature, cycles, charging watts), and quick notes.
+- **Icons from any icon pack**, one app at a time (Customize → Choose from an icon pack).
+- **Automatic light and dark** themes at sunrise and sunset, and an optional **new wallpaper every day**.
+- **Drag-to-resize widgets** (long-press → Resize, then drag the corner).
 - **Widget stacks:** long-press a widget and choose **Add widget to stack**, then pick another widget. Swipe up and down on the stack to switch between them; dots on the side show where you are. Long-press to remove the one showing, or the whole stack.
 - **Updates inside Horizon:** Horizon checks your GitHub releases every few hours. When a newer build exists, a chip appears under the clock ("Horizon update ready · Install"), and Settings → Updates shows what's new. One tap downloads it and Android asks you to confirm; your layout is kept. The first time, Android asks you to allow Horizon to install apps.
 

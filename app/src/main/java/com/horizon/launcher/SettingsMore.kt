@@ -59,6 +59,33 @@ import androidx.compose.ui.unit.sp
 
 /** Settings for gestures, the drawer and search, Today cards, Discover topics and flight alerts. */
 fun LazyListScope.moreSettings(vm: LauncherViewModel, s: LauncherSettings, apps: List<AppEntry>) {
+    item { Header("Home screen") }
+    item {
+        Toggle("Lock home screen", "Nothing can be moved, removed or resized by accident. Apps still open as usual.", s.homeLocked) { v ->
+            vm.updateSettings { it.copy(homeLocked = v) }
+        }
+    }
+    item {
+        Toggle("Automatic light and dark", "A day look after sunrise and a night look after sunset", s.autoTheme) { v ->
+            vm.updateSettings { it.copy(autoTheme = v) }
+        }
+    }
+    if (s.autoTheme) {
+        item { ThemeChips("Day", s.dayTheme) { id -> vm.updateSettings { it.copy(dayTheme = id) } } }
+        item { ThemeChips("Night", s.nightTheme) { id -> vm.updateSettings { it.copy(nightTheme = id) } } }
+    }
+    item {
+        val context = LocalContext.current
+        Toggle(
+            "New wallpaper every day",
+            DailyWallpaper.lastTitle(context)?.takeIf { s.dailyWallpaper }?.let { "Today: $it" } ?: "Bing's picture of the day, set each morning",
+            s.dailyWallpaper,
+        ) { v -> vm.updateSettings { it.copy(dailyWallpaper = v) } }
+    }
+    if (s.dailyWallpaper) item {
+        Toggle("Lock screen too", null, s.dailyWallpaperLock) { v -> vm.updateSettings { it.copy(dailyWallpaperLock = v) } }
+    }
+
     item { Header("Compass") }
     item {
         Action(
@@ -157,6 +184,16 @@ fun LazyListScope.moreSettings(vm: LauncherViewModel, s: LauncherSettings, apps:
             }
         }
     }
+    item {
+        val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+        Toggle("Severe weather alerts", "US National Weather Service warnings, with a notification for serious ones", s.weatherAlerts) { v ->
+            if (v && android.os.Build.VERSION.SDK_INT >= 33) notify.launch(Manifest.permission.POST_NOTIFICATIONS)
+            vm.updateSettings { it.copy(weatherAlerts = v) }
+        }
+    }
+    item { Toggle("Notes", "Quick notes on the Today page", s.showNotes) { v -> vm.updateSettings { it.copy(showNotes = v) } } }
+    item { Toggle("Screen time", "Today's total and your top apps", s.showScreenTime) { v -> vm.updateSettings { it.copy(showScreenTime = v) } } }
+    item { Toggle("Battery health", "Health, temperature, charge cycles and charging speed", s.showBatteryHealth) { v -> vm.updateSettings { it.copy(showBatteryHealth = v) } } }
     item { SubHeader("Your teams") }
     s.sportsTeams.mapNotNull { FollowedTeam.decode(it) }.forEach { t ->
         item(key = "team-${t.encode()}") {
@@ -412,4 +449,28 @@ private fun AddField(label: String, caps: KeyboardCapitalization, onAdd: (String
         colors = OutlinedTextFieldDefaults.colors(focusedTextColor = LocalInk.current, unfocusedTextColor = LocalInk.current),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
     )
+}
+
+
+@Composable
+private fun ThemeChips(title: String, selected: String, onPick: (String) -> Unit) {
+    Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+        Text(title, color = LocalInk.current.copy(alpha = 0.7f), fontSize = 13.sp)
+        Spacer(Modifier.size(6.dp))
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HorizonLook.entries.forEach { l ->
+                val on = l.id == selected
+                Row(
+                    Modifier.clip(CircleShape)
+                        .background(if (on) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else LocalInk.current.copy(alpha = 0.06f))
+                        .clickable { onPick(l.id) }.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(14.dp).clip(CircleShape).background(l.surface))
+                    Spacer(Modifier.width(6.dp))
+                    Text(l.label, color = if (on) MaterialTheme.colorScheme.primary else LocalInk.current, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                }
+            }
+        }
+    }
 }

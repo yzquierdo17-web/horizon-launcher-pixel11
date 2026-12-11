@@ -57,6 +57,8 @@ class MainActivity : ComponentActivity() {
         when (intent?.getStringExtra(EXTRA_OPEN)) {
             "compass" -> vm.showOverlay(LauncherViewModel.Overlay.Compass)
             "radar" -> vm.showOverlay(LauncherViewModel.Overlay.Radar)
+            "today" -> vm.openToday()
+            "note" -> vm.newNote()
         }
         pendingWidgetId = savedInstanceState?.getInt(KEY_PENDING, -1) ?: -1
         enableEdgeToEdge(
@@ -117,6 +119,8 @@ class MainActivity : ComponentActivity() {
         when (intent.getStringExtra(EXTRA_OPEN)) {
             "radar" -> { vm.showOverlay(LauncherViewModel.Overlay.Radar); return }
             "compass" -> { vm.showOverlay(LauncherViewModel.Overlay.Compass); return }
+            "today" -> { vm.openToday(); return }
+            "note" -> { vm.newNote(); return }
         }
         vm.onHomePressed(alreadyOnTop)
     }

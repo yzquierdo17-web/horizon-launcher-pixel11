@@ -203,6 +203,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Home came to the front: the moment Android lets a launcher pause or resume work apps. */
+    private var firstResume = true
+
     fun onResume() {
         refresh()
         val prev = lastWorkTime
@@ -213,10 +215,20 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
         meetingRefresh.value++
         refreshWeather()
-        refreshNews()
-        refreshSports()
-        refreshStocks()
-        ensureFlightWatch()
+        // Faster start: the home screen comes first; network extras follow a moment later.
+        val wait = if (firstResume) 1500L else 0L
+        firstResume = false
+        viewModelScope.launch {
+            delay(wait)
+            refreshNews()
+            refreshSports()
+            refreshStocks()
+            ensureFlightWatch()
+            refreshAlerts()
+            refreshScreenTime()
+            applyDailyWallpaper()
+            startDayClock()
+        }
         if (radarPaused && _overlay.value == Overlay.Radar) startRadar(radarRadius)
         radarPaused = false
         // Back from Android's install screen without updating: offer it again.
@@ -737,6 +749,13 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 val serialNo = userManager.getSerialNumberForUser(info.user)
                 val appKey = info.componentName.flattenToString() + "#" + serialNo
                 val custom = s.appIcons[appKey]?.let { name ->
+                    // "pack:<icon pack>:<icon>" = an icon picked from an icon pack.
+                    if (name.startsWith("pack:")) {
+                        val (pk, dn) = name.removePrefix("pack:").split(':', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
+                        return@let runCatching {
+                            pickedPacks.getOrPut(pk) { IconPack.load(ctx, pk) }?.icon(dn)?.let { renderer.fromDrawable(it) }
+                        }.getOrNull()
+                    }
                     runCatching {
                         android.graphics.BitmapFactory.decodeFile(java.io.File(ctx.filesDir, "app_icons/$name").path)
                     }.getOrNull()?.let { renderer.custom(it) }
@@ -843,10 +862,14 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun resetHorizon(settings: Boolean, layout: Boolean, learned: Boolean) {
         val ctx = getApplication<Application>()
+        // Undo for 10 seconds: widgets and your own icons are only deleted after that.
+        val widgetIds = if (layout) _items.value.filter { it.type == TYPE_WIDGET }.flatMap { listOf(it.widgetId) + it.stack } else emptyList()
+        val iconFiles = if (settings) _settings.value.appIcons.values.toList() else emptyList()
+        offerUndo("Horizon reset") {
+            widgetIds.forEach { id -> runCatching { widgetHost.deleteAppWidgetId(id) } }
+            iconFiles.forEach { java.io.File(ctx.filesDir, "app_icons/$it").delete() }
+        }
         if (layout) {
-            _items.value.filter { it.type == TYPE_WIDGET }
-                .flatMap { listOf(it.widgetId) + it.stack }
-                .forEach { id -> runCatching { widgetHost.deleteAppWidgetId(id) } }
             setItems(emptyList())
             prefs.edit().remove(KEY_DOCK).apply()
             _dock.value = emptyList()
@@ -854,7 +877,6 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (settings) {
             val old = _settings.value
-            java.io.File(ctx.filesDir, "app_icons").deleteRecursively()
             updateSettings {
                 LauncherSettings().copy(
                     deviceChecked = true,
@@ -873,11 +895,69 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             clearSuggestions()
             if (!settings) updateSettings { it.copy(newsLikedSources = emptySet(), newsDismissed = emptyList(), newsHearts = emptyList()) }
         }
-        toast(
-            listOfNotNull(
-                "Settings".takeIf { settings }, "Layout".takeIf { layout }, "Suggestions".takeIf { learned },
-            ).joinToString(" and ") + " reset",
+    }
+
+    // ---------- Undo ----------
+
+    data class UndoOffer(
+        val id: Long,
+        val message: String,
+        val items: List<HomeItem>,
+        val dock: List<String>,
+        val settings: LauncherSettings,
+        val emoji: EmojiBatteryStyle,
+        val usage: Map<String, Int>,
+        val hourly: Map<String, Int>,
+    )
+
+    private val _undo = MutableStateFlow<UndoOffer?>(null)
+    /** The last change you can take back (shown as a bar for 10 seconds). */
+    val undo: StateFlow<UndoOffer?> = _undo.asStateFlow()
+    private var undoCleanup: (() -> Unit)? = null
+    private var undoJob: kotlinx.coroutines.Job? = null
+
+    /** Remembers how things are right now, then lets the change go ahead. */
+    private fun offerUndo(message: String, cleanup: () -> Unit) {
+        finishUndo()
+        _undo.value = UndoOffer(
+            System.nanoTime(), message, _items.value, _dock.value, _settings.value, EmojiBatteryPrefs.style.value,
+            _usage.value, _hourlyUsage.value,
         )
+        undoCleanup = cleanup
+        undoJob = viewModelScope.launch {
+            delay(10_000)
+            finishUndo()
+        }
+    }
+
+    /** Time's up (or something else changed): make it final. */
+    fun finishUndo() {
+        undoJob?.cancel()
+        undoJob = null
+        undoCleanup?.invoke()
+        undoCleanup = null
+        _undo.value = null
+    }
+
+    fun undoLast() {
+        val u = _undo.value ?: return
+        undoJob?.cancel()
+        undoJob = null
+        undoCleanup = null // nothing gets deleted
+        _undo.value = null
+        setItems(u.items)
+        setDock(u.dock)
+        updateSettings { u.settings }
+        EmojiBatteryPrefs.update(getApplication()) { u.emoji }
+        if (u.usage != _usage.value) {
+            _usage.value = u.usage
+            prefs.edit().putString(KEY_USAGE, JSONObject(u.usage as Map<*, *>).toString()).apply()
+        }
+        if (u.hourly != _hourlyUsage.value) {
+            _hourlyUsage.value = u.hourly
+            prefs.edit().putString(KEY_USAGE_HOURS, JSONObject(u.hourly as Map<*, *>).toString()).apply()
+        }
+        toast("Undone")
     }
 
     fun clearSuggestions() {
@@ -916,6 +996,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (old.sportsTeams != new.sportsTeams) refreshSports(force = true)
         GestureTuning.set(new.gestureSensitivity)
+        if (new.weatherAlerts && !old.weatherAlerts) refreshAlerts(force = true)
+        if (!new.weatherAlerts) _alerts.value = emptyList()
+        if (new.showScreenTime && !old.showScreenTime) refreshScreenTime()
+        if (new.dailyWallpaper && (!old.dailyWallpaper || new.dailyWallpaperLock != old.dailyWallpaperLock)) applyDailyWallpaper(force = true)
         if (old.stocks != new.stocks) refreshStocks(force = true)
         if (old.overheadAlerts != new.overheadAlerts || old.followFlight != new.followFlight) ensureFlightWatch()
     }
@@ -939,6 +1023,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             .put("usage", JSONObject(_usage.value as Map<*, *>))
             .put("usageHours", JSONObject(_hourlyUsage.value as Map<*, *>))
             .put("icons", icons)
+            .put("notes", JSONArray(_notes.value.map { JSONObject().put("id", it.id).put("text", it.text).put("time", it.time) }))
             .toString(2)
     }
 
@@ -965,6 +1050,11 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         o.optJSONObject("usageHours")?.let { u ->
             _hourlyUsage.value = decodeUsage(u.toString())
             prefs.edit().putString(KEY_USAGE_HOURS, u.toString()).apply()
+        }
+        o.optJSONArray("notes")?.let { a ->
+            val list = (0 until a.length()).map { a.getJSONObject(it) }.map { Note(it.optLong("id"), it.optString("text"), it.optLong("time")) }
+            _notes.value = list
+            NotesStore.save(getApplication(), list)
         }
         o.optJSONObject("settings")?.let { js -> updateSettings { LauncherSettings.fromJson(js) } }
         val list = _apps.value
@@ -1065,6 +1155,159 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         _emojiWidgetSignal.value++
     }
 
+    // ---------- Weather alerts ----------
+
+    private val _alerts = MutableStateFlow<List<WeatherAlert>>(emptyList())
+    val alerts: StateFlow<List<WeatherAlert>> = _alerts.asStateFlow()
+    private var alertsAt = 0L
+    private var alertsJob: kotlinx.coroutines.Job? = null
+
+    /** Every 15 minutes while your screen is on; a notification for new severe or extreme ones. */
+    fun refreshAlerts(force: Boolean = false) {
+        if (!_settings.value.weatherAlerts) { _alerts.value = emptyList(); return }
+        if (alertsJob?.isActive != true) {
+            val power = getApplication<Application>().getSystemService(android.os.PowerManager::class.java)
+            alertsJob = viewModelScope.launch {
+                while (_settings.value.weatherAlerts) {
+                    delay(15 * 60_000L)
+                    if (power?.isInteractive != false) loadAlerts()
+                }
+            }
+        }
+        if (!force && System.currentTimeMillis() - alertsAt < 10 * 60_000L) return
+        viewModelScope.launch { loadAlerts() }
+    }
+
+    private suspend fun loadAlerts() {
+        alertsAt = System.currentTimeMillis()
+        val c = runCatching { weatherRepo.coordinates(_settings.value.weatherCity) }.getOrNull() ?: return
+        val list = withContext(Dispatchers.IO) { WeatherAlerts.fetch(c.first, c.second) } ?: return
+        _alerts.value = list
+        val seen = prefs.getStringSet("alerts_seen", emptySet()).orEmpty()
+        list.filter { it.serious && it.id !in seen }.forEach { a ->
+            notifyAlert(a)
+        }
+        prefs.edit().putStringSet("alerts_seen", (seen + list.map { it.id }).toList().takeLast(60).toSet()).apply()
+    }
+
+    private fun notifyAlert(a: WeatherAlert) {
+        val ctx = getApplication<Application>()
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) return
+        val nm = ctx.getSystemService(android.app.NotificationManager::class.java) ?: return
+        nm.createNotificationChannel(
+            android.app.NotificationChannel("weather_alerts", "Severe weather", android.app.NotificationManager.IMPORTANCE_HIGH)
+                .apply { description = "National Weather Service warnings for where you are" },
+        )
+        val open = android.app.PendingIntent.getActivity(
+            ctx, 8,
+            Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN, "today").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val n = androidx.core.app.NotificationCompat.Builder(ctx, "weather_alerts")
+            .setSmallIcon(android.R.drawable.stat_sys_warning)
+            .setContentTitle(a.event)
+            .setContentText(a.headline)
+            .setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(a.headline + "\n\n" + a.instruction.ifBlank { a.description }.take(600)))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        runCatching { nm.notify(a.id.hashCode(), n) }
+    }
+
+    // ---------- Screen time ----------
+
+    private val _screenTime = MutableStateFlow<ScreenTime?>(null)
+    val screenTime: StateFlow<ScreenTime?> = _screenTime.asStateFlow()
+
+    fun refreshScreenTime() {
+        if (!_settings.value.showScreenTime) return
+        viewModelScope.launch(Dispatchers.IO) { _screenTime.value = ScreenTimeReader.today(getApplication()) }
+    }
+
+    // ---------- Quick notes ----------
+
+    private val _notes = MutableStateFlow(NotesStore.load(app))
+    val notes: StateFlow<List<Note>> = _notes.asStateFlow()
+    private val _editingNote = MutableStateFlow<Note?>(null)
+    val editingNote: StateFlow<Note?> = _editingNote.asStateFlow()
+
+    fun newNote() { _editingNote.value = null; showOverlay(Overlay.Note) }
+    fun editNote(n: Note) { _editingNote.value = n; showOverlay(Overlay.Note) }
+
+    fun saveNote(id: Long?, text: String) {
+        val t = text.trim()
+        val list = _notes.value.toMutableList()
+        val i = list.indexOfFirst { it.id == id }
+        when {
+            t.isEmpty() && i >= 0 -> list.removeAt(i)
+            t.isEmpty() -> return
+            i >= 0 -> list[i] = list[i].copy(text = t, time = System.currentTimeMillis())
+            else -> list.add(0, Note(System.currentTimeMillis(), t, System.currentTimeMillis()))
+        }
+        val sorted = list.sortedByDescending { it.time }
+        _notes.value = sorted
+        NotesStore.save(getApplication(), sorted)
+    }
+
+    fun deleteNote(n: Note) {
+        val list = _notes.value.filter { it.id != n.id }
+        _notes.value = list
+        NotesStore.save(getApplication(), list)
+        toast("Note deleted")
+    }
+
+    // ---------- Day and night ----------
+
+    private val _daytime = MutableStateFlow(isDaytimeNow())
+    /** True between sunrise and sunset (for the automatic theme). */
+    val daytime: StateFlow<Boolean> = _daytime.asStateFlow()
+    private var dayClock: kotlinx.coroutines.Job? = null
+
+    private fun isDaytimeNow(): Boolean {
+        val w = runCatching { _weather.value }.getOrNull()
+        val now = System.currentTimeMillis()
+        val rise = w?.sunrise
+        val set = w?.sunset
+        if (rise != null && set != null) return now in rise until set
+        val h = java.time.LocalTime.now().hour
+        return h in 7 until 19
+    }
+
+    fun startDayClock() {
+        _daytime.value = isDaytimeNow()
+        if (dayClock?.isActive == true) return
+        dayClock = viewModelScope.launch {
+            while (true) {
+                delay(60_000)
+                _daytime.value = isDaytimeNow()
+            }
+        }
+    }
+
+    // ---------- Daily wallpaper ----------
+
+    fun applyDailyWallpaper(force: Boolean = false) {
+        val s = _settings.value
+        if (!s.dailyWallpaper) return
+        viewModelScope.launch(Dispatchers.IO) {
+            val title = DailyWallpaper.applyIfDue(getApplication(), s.dailyWallpaperLock, force)
+            if (title != null && force) withContext(Dispatchers.Main) { toast("New wallpaper: $title") }
+        }
+    }
+
+    // ---------- Icon-pack icons ----------
+
+    private val pickedPacks = HashMap<String, IconPack?>()
+
+    fun setIconFromPack(key: String, pack: String, drawable: String) {
+        _settings.value.appIcons[key]?.let { old ->
+            if (!old.startsWith("pack:")) java.io.File(getApplication<Application>().filesDir, "app_icons/$old").delete()
+        }
+        updateSettings { it.copy(appIcons = it.appIcons + (key to "pack:$pack:$drawable")) }
+    }
+
     private val _todaySignal = MutableStateFlow(0)
     /** Goes up by one each time something asks for the Today page. */
     val todaySignal: StateFlow<Int> = _todaySignal.asStateFlow()
@@ -1096,7 +1339,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Full-screen helpers opened from the add wheel (or Settings, for Icon style). */
-    enum class Overlay { Wheel, AddApp, IconStyle, HiddenApps, FocusApps, Favorites, ClockFaces, Radar, Customize, EmojiBattery, Compass }
+    enum class Overlay { Wheel, AddApp, IconStyle, HiddenApps, FocusApps, Favorites, ClockFaces, Radar, Customize, EmojiBattery, Compass, Note }
 
     /** Choose the clock face (keeps the older Compact / Dial switches in step). */
     fun setClockFace(face: ClockFace) = updateSettings {
@@ -1189,6 +1432,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun resizeWidget(id: Long, sx: Int, sy: Int) {
+        if (_settings.value.homeLocked) { toast("Home screen is locked"); return }
         val items = _items.value
         val item = items.firstOrNull { it.id == id } ?: return
         val x = item.x.coerceAtMost(GRID_COLS - sx)
@@ -1300,10 +1544,17 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
             DropTarget.Remove -> {
                 if (payload is DragPayload.FromDrawer) return
+                if (_settings.value.homeLocked) { toast("Home screen is locked"); return }
                 val (ni, nd) = withoutSource(payload, items, dock)
-                if (dragged?.type == TYPE_WIDGET) {
-                    (listOf(dragged.widgetId) + dragged.stack).forEach { id -> runCatching { widgetHost.deleteAppWidgetId(id) } }
-                }
+                // Widgets are only really deleted once the chance to undo has passed.
+                val widgetIds = if (dragged?.type == TYPE_WIDGET) listOf(dragged.widgetId) + dragged.stack else emptyList()
+                offerUndo(
+                    when (dragged?.type) {
+                        TYPE_WIDGET -> "Widget removed"
+                        TYPE_FOLDER -> "Folder removed"
+                        else -> "App removed"
+                    },
+                ) { widgetIds.forEach { id -> runCatching { widgetHost.deleteAppWidgetId(id) } } }
                 setItems(ni)
                 setDock(nd)
             }

@@ -58,6 +58,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.material.icons.outlined.OpenInFull
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.border
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -82,6 +87,8 @@ fun WidgetTile(
     val info = remember(item.widgetId) { vm.widgetManager.getAppWidgetInfo(item.widgetId) }
     var menuOpen by remember { mutableStateOf(false) }
     var resizeOpen by remember { mutableStateOf(false) }
+    // Drag-the-corner resizing.
+    var resizing by remember { mutableStateOf(false) }
     var origin by remember { mutableStateOf(Offset.Zero) }
     val currentItem by rememberUpdatedState(item)
     val dropped by rememberUpdatedState(onDrop)
@@ -152,13 +159,18 @@ fun WidgetTile(
         val shownLabel = remember(shownId) {
             runCatching { vm.widgetManager.getAppWidgetInfo(shownId)?.loadLabel(vm.getApplication<android.app.Application>().packageManager) }.getOrNull()
         }
+        if (resizing) ResizeFrame(item, cellWidth, cellHeight, onDone = { sx, sy ->
+            resizing = false
+            if (sx != item.spanX || sy != item.spanY) vm.resizeWidget(item.id, sx, sy)
+        })
         ItemMenu(
             expanded = menuOpen,
             onDismiss = { menuOpen = false },
             actions = listOfNotNull(
                 MenuAction("Add widget to stack") { vm.startAddingToStack(item.id) },
                 if (ids.size > 1) MenuAction("Remove ${shownLabel ?: "this widget"} from stack") { vm.removeFromStack(item.id, shownId) } else null,
-                if (canResize) MenuAction("Resize") { resizeOpen = true } else null,
+                if (canResize) MenuAction("Resize") { resizing = true } else null,
+                if (canResize) MenuAction("Pick a size") { resizeOpen = true } else null,
                 MenuAction(if (ids.size > 1) "Remove stack" else "Remove") { vm.removeItem(item.id) },
             ),
         )
@@ -330,6 +342,74 @@ private fun HostedWidget(vm: LauncherViewModel, widgetId: Int) {
                 },
                 update = { view -> view.updateSizeCompat(w, h) },
                 modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
+
+/**
+ * Resize by dragging the round handle at the corner: the outline snaps to whole cells and shows
+ * the size. Let go to apply; tap the outline to cancel.
+ */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.ResizeFrame(
+    item: HomeItem,
+    cellWidth: Dp,
+    cellHeight: Dp,
+    onDone: (Int, Int) -> Unit,
+) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val primary = androidx.compose.material3.MaterialTheme.colorScheme.primary
+    var dx by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    var dy by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val cw = with(density) { cellWidth.toPx() }
+    val ch = with(density) { cellHeight.toPx() }
+    val sx = (item.spanX + kotlin.math.round(dx / cw).toInt()).coerceIn(1, GRID_COLS - item.x)
+    val sy = (item.spanY + kotlin.math.round(dy / ch).toInt()).coerceIn(1, GRID_ROWS - item.y)
+    val latest by rememberUpdatedState(sx to sy)
+    val done by rememberUpdatedState(onDone)
+    Box(
+        Modifier
+            .matchParentSize()
+            .wrapContentSize(Alignment.TopStart, unbounded = true)
+            .requiredSize(cellWidth * sx - 8.dp, cellHeight * sy - 8.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(primary.copy(alpha = 0.14f))
+            .border(2.dp, primary, RoundedCornerShape(24.dp))
+            .clickable { done(item.spanX, item.spanY) },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            "$sx × $sy",
+            color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary,
+            fontSize = 14.sp,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+            modifier = Modifier.clip(CircleShape).background(primary).padding(horizontal = 12.dp, vertical = 6.dp),
+        )
+        Box(
+            Modifier
+                .align(Alignment.BottomEnd)
+                .padding(6.dp)
+                .size(30.dp)
+                .clip(CircleShape)
+                .background(primary)
+                .pointerInput(Unit) {
+                    androidx.compose.foundation.gestures.detectDragGestures(
+                        onDragEnd = { done(latest.first, latest.second); dx = 0f; dy = 0f },
+                        onDragCancel = { dx = 0f; dy = 0f },
+                    ) { change, amount ->
+                        change.consume()
+                        dx += amount.x
+                        dy += amount.y
+                    }
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            androidx.compose.material3.Icon(
+                androidx.compose.material.icons.Icons.Outlined.OpenInFull, "Resize",
+                tint = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(16.dp),
             )
         }
     }

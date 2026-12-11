@@ -143,6 +143,7 @@ val BarActions: List<Pair<String, String>> = listOf(
     "camera" to "Camera",
     "assistant" to "Assistant",
     "compass" to "Compass",
+    "note" to "New note",
 )
 
 fun barActionLabel(id: String, apps: List<AppEntry>): String =
@@ -166,6 +167,7 @@ fun runBarAction(context: Context, id: String) {
         id == "camera" -> context.startSafely(Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))
         id == "assistant" -> context.startSafely(Intent(Intent.ACTION_VOICE_COMMAND))
         id == "compass" -> context.startSafely(Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN, "compass"))
+        id == "note" -> context.startSafely(Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN, "note"))
     }
 }
 
