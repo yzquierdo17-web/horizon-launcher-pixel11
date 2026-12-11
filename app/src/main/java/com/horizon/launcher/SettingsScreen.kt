@@ -619,6 +619,15 @@ fun SettingsScreen(
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                 )
             }
+            item { Section("Reset") }
+            item {
+                var open by remember { mutableStateOf(false) }
+                ActionRow("Reset Horizon", "Start fresh: settings, home layout or suggestions, you choose") { open = true }
+                if (open) ResetDialog(onBackup = onBackup, onDismiss = { open = false }) { st, lay, learned ->
+                    open = false
+                    vm.resetHorizon(st, lay, learned)
+                }
+            }
             item {
                 ActionRow("Default home app", "Make Horizon your home screen") {
                     context.startSafely(Intent(Settings.ACTION_HOME_SETTINGS))
@@ -680,7 +689,7 @@ fun SettingsScreen(
 }
 
 object BuildConfigVersion {
-    const val NAME = "0.27"
+    const val NAME = "0.27.1"
 }
 
 @Composable
@@ -765,6 +774,49 @@ private fun <T> ChoiceRow(
                         .padding(vertical = 9.dp),
                 )
             }
+        }
+    }
+}
+
+
+/** Pick what to reset, with a nudge to back up first. Nothing happens until you confirm. */
+@Composable
+private fun ResetDialog(onBackup: () -> Unit, onDismiss: () -> Unit, onReset: (Boolean, Boolean, Boolean) -> Unit) {
+    var st by remember { mutableStateOf(true) }
+    var lay by remember { mutableStateOf(false) }
+    var learned by remember { mutableStateOf(false) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Reset Horizon") },
+        text = {
+            Column {
+                ResetCheck("Settings", "Themes, clock, gestures, emoji battery, news topics, teams, stocks… back to how they came. Hidden apps show again.", st) { st = it }
+                ResetCheck("Home layout", "Clears your pages, folders and widgets, and puts the starting dock back.", lay) { lay = it }
+                ResetCheck("Suggestions", "Forgets which apps you open when, and what Discover learned.", learned) { learned = it }
+                Spacer(Modifier.height(6.dp))
+                androidx.compose.material3.TextButton(onClick = onBackup) { Text("Back up first") }
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(
+                enabled = st || lay || learned,
+                onClick = { onReset(st, lay, learned) },
+            ) { Text("Reset", color = if (st || lay || learned) Color(0xFFFF5A5F) else Color.Unspecified) }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+@Composable
+private fun ResetCheck(title: String, sub: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 6.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        androidx.compose.material3.Checkbox(checked = checked, onCheckedChange = onChange)
+        Column(Modifier.padding(top = 12.dp)) {
+            Text(title, fontWeight = FontWeight.Medium)
+            Text(sub, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

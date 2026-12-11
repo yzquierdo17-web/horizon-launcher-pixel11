@@ -836,6 +836,50 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         prefs.edit().putString(KEY_USAGE, JSONObject(trimmed as Map<*, *>).toString()).apply()
     }
 
+    /**
+     * Reset Horizon, in parts. Settings: everything back to how it came (this phone's
+     * smooth-mode choice is kept). Layout: empty pages and the starting dock. Learned: app
+     * suggestions and what Discover learned.
+     */
+    fun resetHorizon(settings: Boolean, layout: Boolean, learned: Boolean) {
+        val ctx = getApplication<Application>()
+        if (layout) {
+            _items.value.filter { it.type == TYPE_WIDGET }
+                .flatMap { listOf(it.widgetId) + it.stack }
+                .forEach { id -> runCatching { widgetHost.deleteAppWidgetId(id) } }
+            setItems(emptyList())
+            prefs.edit().remove(KEY_DOCK).apply()
+            _dock.value = emptyList()
+            ensureDefaultDock(_apps.value)
+        }
+        if (settings) {
+            val old = _settings.value
+            java.io.File(ctx.filesDir, "app_icons").deleteRecursively()
+            updateSettings {
+                LauncherSettings().copy(
+                    deviceChecked = true,
+                    smoothMode = old.smoothMode,
+                    wallpaperBlur = if (old.smoothMode) false else LauncherSettings().wallpaperBlur,
+                    parallax = if (old.smoothMode) false else LauncherSettings().parallax,
+                    // Keep what Discover learned unless that's being reset too.
+                    newsLikedSources = if (learned) emptySet() else old.newsLikedSources,
+                    newsDismissed = if (learned) emptyList() else old.newsDismissed,
+                    newsHearts = if (learned) emptyList() else old.newsHearts,
+                )
+            }
+            EmojiBatteryPrefs.update(ctx) { EmojiBatteryStyle() }
+        }
+        if (learned) {
+            clearSuggestions()
+            if (!settings) updateSettings { it.copy(newsLikedSources = emptySet(), newsDismissed = emptyList(), newsHearts = emptyList()) }
+        }
+        toast(
+            listOfNotNull(
+                "Settings".takeIf { settings }, "Layout".takeIf { layout }, "Suggestions".takeIf { learned },
+            ).joinToString(" and ") + " reset",
+        )
+    }
+
     fun clearSuggestions() {
         _usage.value = emptyMap()
         _hourlyUsage.value = emptyMap()

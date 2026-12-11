@@ -95,6 +95,8 @@ fun CompassScreen(vm: LauncherViewModel, onClose: () -> Unit) {
     var place by remember { mutableStateOf<Pair<Double, Double>?>(null) }
     var locked by remember { mutableStateOf<Float?>(null) }
     var lastCardinal by remember { mutableIntStateOf(-1) }
+    // Bumped by Reset: the sensors start over (fresh smoothing, fresh calibration state).
+    var restart by remember { mutableIntStateOf(0) }
 
     // Magnetic → true north needs your rough position (same one the weather uses).
     LaunchedEffect(Unit) {
@@ -111,7 +113,7 @@ fun CompassScreen(vm: LauncherViewModel, onClose: () -> Unit) {
         onDispose { view.keepScreenOn = false }
     }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(restart) {
         val sm = context.getSystemService(SensorManager::class.java)
         val rotation = sm?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
         val accel = sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
@@ -259,6 +261,15 @@ fun CompassScreen(vm: LauncherViewModel, onClose: () -> Unit) {
                     locked = if (locked == null) heading else null
                 }
                 Pill(if (trueNorth) "True north" else "Magnetic north", trueNorth) { trueNorth = !trueNorth }
+            }
+            Spacer(Modifier.height(10.dp))
+            Pill("Reset", false) {
+                locked = null
+                trueNorth = true
+                reading = null
+                lastCardinal = -1
+                restart++
+                view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
             }
 
             Spacer(Modifier.height(22.dp))
