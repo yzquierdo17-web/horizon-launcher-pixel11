@@ -64,8 +64,7 @@ private fun Card(title: String, icon: ImageVector, onTitle: (() -> Unit)? = null
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(LocalInk.current.copy(alpha = 0.06f))
+            .card3d(base = 0.06f)
             .padding(18.dp),
     ) {
         Row(

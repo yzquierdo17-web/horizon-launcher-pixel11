@@ -67,12 +67,14 @@ private fun ExtraCard(
     title: String,
     icon: ImageVector,
     tint: Color = MaterialTheme.colorScheme.primary,
-    background: Color = LocalInk.current.copy(alpha = 0.06f),
+    background: Color? = null,
     action: Pair<String, () -> Unit>? = null,
     content: @Composable () -> Unit,
 ) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(background).padding(18.dp).animateContentSize(),
+        Modifier.fillMaxWidth()
+            .then(if (background != null) Modifier.clip(RoundedCornerShape(24.dp)).background(background) else Modifier.card3d())
+            .padding(18.dp).animateContentSize(),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))

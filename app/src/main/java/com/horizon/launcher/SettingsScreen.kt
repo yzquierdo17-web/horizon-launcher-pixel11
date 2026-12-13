@@ -689,7 +689,7 @@ fun SettingsScreen(
 }
 
 object BuildConfigVersion {
-    const val NAME = "0.28"
+    const val NAME = "0.29"
 }
 
 @Composable

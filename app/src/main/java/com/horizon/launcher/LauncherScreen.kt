@@ -117,6 +117,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -407,6 +409,7 @@ private fun LauncherContent(
         }
     }
 
+    val deep = depthOn()
     Box(Modifier.fillMaxSize()) {
         HomeScreen(
             vm = vm,
@@ -423,8 +426,14 @@ private fun LauncherContent(
             onSwipeEnd = onSwipeEnd,
             modifier = Modifier.graphicsLayer {
                 alpha = 1f - progress
-                scaleX = 1f - 0.06f * progress
-                scaleY = 1f - 0.06f * progress
+                // The home screen tips back as the drawer comes up.
+                val s = 1f - (if (deep) 0.09f else 0.06f) * progress
+                scaleX = s
+                scaleY = s
+                if (deep) {
+                    rotationX = 10f * progress
+                    cameraDistance = 12f * density
+                }
             },
         )
 
@@ -453,6 +462,12 @@ private fun LauncherContent(
                     modifier = Modifier.graphicsLayer {
                         translationY = (1f - progress) * size.height * 0.4f
                         alpha = (progress * 1.6f).coerceAtMost(1f)
+                        if (deep) {
+                            // The drawer rises from below with a little perspective.
+                            rotationX = -14f * (1f - progress)
+                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+                            cameraDistance = 12f * density
+                        }
                     },
                 )
             }
@@ -713,9 +728,27 @@ private fun HomeScreen(
                 .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.35f)))),
         )
 
+        // Living depth: the home screen floats and leans a touch as you move the phone.
+        val drawerUp by vm.drawerOpen.collectAsState()
+        val overlayNow by vm.overlay.collectAsState()
+        val settingsUp by vm.settingsOpen.collectAsState()
+        val lifecycle by androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+        val tilt = rememberTilt(
+            active = settings.livingDepth && depthOn() && !drawerUp && !settingsUp && overlayNow == null && !today.visible &&
+                lifecycle.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED),
+        )
         Column(
             Modifier
                 .fillMaxSize()
+                .graphicsLayer {
+                    if (tilt.x != 0f || tilt.y != 0f) {
+                        translationX = tilt.x * 7.dp.toPx()
+                        translationY = tilt.y * 6.dp.toPx()
+                        rotationY = tilt.x * 4f
+                        rotationX = -tilt.y * 3f
+                        cameraDistance = 16f * density
+                    }
+                }
                 .statusBarsPadding()
                 .navigationBarsPadding(),
         ) {
@@ -766,16 +799,20 @@ private fun HomeScreen(
                     .padding(horizontal = 8.dp)
                     .onGloballyPositioned { drag.gridBounds = it.boundsInRoot() },
             ) { page ->
-                HomePage(
-                    page = page,
-                    isCurrent = pager.currentPage == page,
-                    items = items,
-                    index = index,
-                    vm = vm,
-                    drag = drag,
-                    onLaunch = onLaunch,
-                    onDrop = onDrop,
-                )
+                // 3D page turn (Settings → Look → Page effect). Flat while dragging an icon.
+                val effect = if (depthOn() && !drag.active) PageEffect.of(LocalSettings.current.pageEffect) else PageEffect.Flat
+                Box(Modifier.fillMaxSize().pageTurn(effect) { (pager.currentPage - page) + pager.currentPageOffsetFraction }) {
+                    HomePage(
+                        page = page,
+                        isCurrent = pager.currentPage == page,
+                        items = items,
+                        index = index,
+                        vm = vm,
+                        drag = drag,
+                        onLaunch = onLaunch,
+                        onDrop = onDrop,
+                    )
+                }
             }
 
             PageDots(count = pageCount, current = pager.currentPage)
@@ -1225,6 +1262,23 @@ private fun SearchPill(modifier: Modifier = Modifier, onClick: () -> Unit) {
 
 @Composable
 private fun AppDrawer(
+    apps: List<AppEntry>,
+    vm: LauncherViewModel,
+    drag: DragController,
+    autoFocus: Boolean,
+    onLaunch: (AppEntry) -> Unit,
+    onDrop: () -> Unit,
+    blurOn: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    // Icon shadows stay on the home screen and dock; the drawer scrolls lighter without them.
+    CompositionLocalProvider(LocalIconShadow provides false) {
+        AppDrawerBody(apps, vm, drag, autoFocus, onLaunch, onDrop, blurOn, modifier)
+    }
+}
+
+@Composable
+private fun AppDrawerBody(
     apps: List<AppEntry>,
     vm: LauncherViewModel,
     drag: DragController,
@@ -2009,6 +2063,16 @@ private fun Modifier.glass(shape: androidx.compose.ui.graphics.Shape, highlight:
         brush = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.38f), Color.White.copy(alpha = 0.06f))),
         shape = shape,
     )
+    // A thin lit edge along the top, like light catching real glass.
+    .drawWithContent {
+        drawContent()
+        drawLine(
+            Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.55f), Color.Transparent)),
+            start = androidx.compose.ui.geometry.Offset(size.width * 0.12f, 1.2f),
+            end = androidx.compose.ui.geometry.Offset(size.width * 0.88f, 1.2f),
+            strokeWidth = 1.5f,
+        )
+    }
 
 
 /**

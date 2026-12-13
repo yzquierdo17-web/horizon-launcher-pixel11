@@ -32,6 +32,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -208,13 +209,32 @@ fun AppImage(app: AppEntry, size: Dp = scaledIconSize()) {
     val settings = LocalSettings.current
     val badges by IslandHub.badges.collectAsState()
     val count = if (settings.notificationDots && !dimmed) badges[IslandHub.badgeKey(app.packageName, app.user)] ?: 0 else 0
-    Box(Modifier.size(size)) {
+    val depth = depthOn()
+    val gloss = depth && settings.iconGloss && !dimmed
+    Box(Modifier.size(size).pressDepth()) {
+        // Soft shadow in the icon's own shape, as if it floats a little above the wallpaper.
+        if (gloss && LocalIconShadow.current && android.os.Build.VERSION.SDK_INT >= 31) {
+            Image(
+                bitmap = app.icon,
+                contentDescription = null,
+                colorFilter = remember { androidx.compose.ui.graphics.ColorFilter.tint(androidx.compose.ui.graphics.Color.Black) },
+                modifier = Modifier
+                    .size(size)
+                    .graphicsLayer {
+                        translationY = size.toPx() * 0.07f
+                        scaleX = 0.94f
+                        scaleY = 0.94f
+                        alpha = 0.38f
+                        renderEffect = androidx.compose.ui.graphics.BlurEffect(size.toPx() * 0.08f, size.toPx() * 0.08f)
+                    },
+            )
+        }
         Image(
             bitmap = app.icon,
             contentDescription = app.label,
             colorFilter = filter,
             filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
-            modifier = Modifier.size(size).then(if (dimmed) Modifier.alpha(0.5f) else Modifier),
+            modifier = Modifier.size(size).iconDepth(gloss).then(if (dimmed) Modifier.alpha(0.5f) else Modifier),
         )
         if (count > 0) NotificationDot(count, settings.dotCounts, Modifier.align(Alignment.TopEnd))
     }

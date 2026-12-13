@@ -59,6 +59,43 @@ import androidx.compose.ui.unit.sp
 
 /** Settings for gestures, the drawer and search, Today cards, Discover topics and flight alerts. */
 fun LazyListScope.moreSettings(vm: LauncherViewModel, s: LauncherSettings, apps: List<AppEntry>) {
+    item { Header("3D look") }
+    item {
+        Toggle(
+            "3D look",
+            if (s.smoothMode) "Paused while Smooth mode is on" else "Icons with depth that lean when pressed, raised cards, a drawer with perspective",
+            s.depth3d,
+        ) { v -> vm.updateSettings { it.copy(depth3d = v) } }
+    }
+    if (s.depth3d) {
+        item { Toggle("Glossy icons", "A soft shadow and a sheen of light on every icon", s.iconGloss) { v -> vm.updateSettings { it.copy(iconGloss = v) } } }
+        item {
+            Toggle("Living depth", "Your home screen floats and leans gently as you move the phone", s.livingDepth) { v ->
+                vm.updateSettings { it.copy(livingDepth = v) }
+            }
+        }
+        item {
+            Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+                Text("Page turn", color = LocalInk.current, fontSize = 16.sp)
+                Spacer(Modifier.size(8.dp))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PageEffect.entries.forEach { e ->
+                        val on = s.pageEffect == e.id
+                        Text(
+                            e.label,
+                            color = if (on) MaterialTheme.colorScheme.onPrimary else LocalInk.current.copy(alpha = 0.85f),
+                            fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                            modifier = Modifier.clip(CircleShape)
+                                .background(if (on) MaterialTheme.colorScheme.primary else LocalInk.current.copy(alpha = 0.08f))
+                                .clickable { vm.updateSettings { it.copy(pageEffect = e.id) } }
+                                .padding(horizontal = 16.dp, vertical = 9.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     item { Header("Home screen") }
     item {
         Toggle("Lock home screen", "Nothing can be moved, removed or resized by accident. Apps still open as usual.", s.homeLocked) { v ->

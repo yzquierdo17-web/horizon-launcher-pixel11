@@ -133,7 +133,7 @@ fun EmojiBatteryScreen(vm: LauncherViewModel, onClose: () -> Unit) {
                 val ink = if (full && style.iconColor != 0L) Color(style.iconColor) else autoInk
                 val timeInk = if (full && style.timeColor != 0L) Color(style.timeColor) else autoInk
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(LocalInk.current.copy(alpha = 0.06f)).padding(16.dp),
+                    Modifier.fillMaxWidth().card3d(base = 0.06f).padding(16.dp),
                 ) {
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(brush).padding(horizontal = 18.dp, vertical = 12.dp),

@@ -74,6 +74,7 @@ After that, every new APK installs over the last one. Without them, builds fall 
 - **Icons from any icon pack**, one app at a time (Customize → Choose from an icon pack).
 - **Automatic light and dark** themes at sunrise and sunset, and an optional **new wallpaper every day**.
 - **Drag-to-resize widgets** (long-press → Resize, then drag the corner).
+- **3D look:** glossy icons with soft shadows that lean toward your finger, Living depth (the home screen floats and tilts with the phone), 3D page turns (Depth, Cube, Carousel, Flip), a drawer that rises with perspective, and raised glass cards. Settings → 3D look; paused in Smooth mode.
 - **Widget stacks:** long-press a widget and choose **Add widget to stack**, then pick another widget. Swipe up and down on the stack to switch between them; dots on the side show where you are. Long-press to remove the one showing, or the whole stack.
 - **Updates inside Horizon:** Horizon checks your GitHub releases every few hours. When a newer build exists, a chip appears under the clock ("Horizon update ready · Install"), and Settings → Updates shows what's new. One tap downloads it and Android asks you to confirm; your layout is kept. The first time, Android asks you to allow Horizon to install apps.
 

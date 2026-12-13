@@ -444,7 +444,7 @@ private fun Modifier.pointerInputTap(key: Any?, onTap: (Offset, Float) -> Unit):
 @Composable
 private fun InfoCard(text: String, action: String, onAction: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(LocalInk.current.copy(alpha = 0.06f)).padding(18.dp),
+        Modifier.fillMaxWidth().card3d(base = 0.06f).padding(18.dp),
     ) {
         Text(text, color = LocalInk.current.copy(alpha = 0.75f), fontSize = 14.sp)
         Spacer(Modifier.height(12.dp))
@@ -514,8 +514,7 @@ private fun FlightDetail(
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(LocalInk.current.copy(alpha = 0.07f))
+            .card3d(base = 0.07f)
             .padding(18.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -632,8 +631,7 @@ fun FlightsTodayCard(vm: LauncherViewModel, onOpen: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(LocalInk.current.copy(alpha = 0.06f))
+            .card3d(base = 0.06f)
             .clickable(onClick = onOpen)
             .padding(18.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -700,7 +698,7 @@ private fun FollowFlightCard(vm: LauncherViewModel, imperial: Boolean) {
     }
     val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(LocalInk.current.copy(alpha = 0.06f)).padding(18.dp),
+        Modifier.fillMaxWidth().card3d(base = 0.06f).padding(18.dp),
     ) {
         if (settings.followFlight.isBlank()) {
             Text("Follow a flight", color = LocalInk.current, fontSize = 16.sp, fontWeight = FontWeight.Medium)

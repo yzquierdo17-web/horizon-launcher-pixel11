@@ -215,6 +215,14 @@ data class LauncherSettings(
     val gestureSensitivity: String = "medium",
     /** No moving, removing or resizing things on the home screen. */
     val homeLocked: Boolean = false,
+    /** 3D look: icons with depth that lean when pressed, raised cards, a drawer with perspective. */
+    val depth3d: Boolean = true,
+    /** Glassy highlight and shadow on icons. */
+    val iconGloss: Boolean = true,
+    /** How home pages turn: flat, depth, cube, carousel, flip. */
+    val pageEffect: String = "depth",
+    /** The home screen floats and tilts gently as you move the phone. */
+    val livingDepth: Boolean = true,
     /** Severe weather warnings (US, National Weather Service). */
     val weatherAlerts: Boolean = true,
     val showScreenTime: Boolean = true,
@@ -331,6 +339,10 @@ data class LauncherSettings(
         .put("smooth", smoothMode)
         .put("gSens", gestureSensitivity)
         .put("homeLocked", homeLocked)
+        .put("depth3d", depth3d)
+        .put("iconGloss", iconGloss)
+        .put("pageEffect", pageEffect)
+        .put("livingDepth", livingDepth)
         .put("wxAlerts", weatherAlerts)
         .put("screenTime", showScreenTime)
         .put("batteryHealth", showBatteryHealth)
@@ -418,6 +430,10 @@ data class LauncherSettings(
                 smoothMode = o.optBoolean("smooth", false),
                 gestureSensitivity = o.optString("gSens", "medium"),
                 homeLocked = o.optBoolean("homeLocked", false),
+                depth3d = o.optBoolean("depth3d", true),
+                iconGloss = o.optBoolean("iconGloss", true),
+                pageEffect = o.optString("pageEffect", "depth"),
+                livingDepth = o.optBoolean("livingDepth", true),
                 weatherAlerts = o.optBoolean("wxAlerts", true),
                 showScreenTime = o.optBoolean("screenTime", true),
                 showBatteryHealth = o.optBoolean("batteryHealth", true),

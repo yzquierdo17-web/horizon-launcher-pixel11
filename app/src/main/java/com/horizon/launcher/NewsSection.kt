@@ -228,8 +228,8 @@ private fun StoryCard(vm: LauncherViewModel, s: NewsStory, images: Boolean, hear
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(LocalInk.current.copy(alpha = 0.06f))
+            .pressDepth(0.3f)
+            .card3d(base = 0.06f)
             .clickable { scope.launch { openStory(context, realUrl()) } }
             .animateContentSize(tween(220)),
     ) {
