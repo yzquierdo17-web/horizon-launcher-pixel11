@@ -432,7 +432,7 @@ private fun LauncherContent(
                 scaleY = s
                 if (deep) {
                     rotationX = 10f * progress
-                    cameraDistance = 12f * density
+                    cameraDistance = 12f * this.density
                 }
             },
         )
@@ -466,7 +466,7 @@ private fun LauncherContent(
                             // The drawer rises from below with a little perspective.
                             rotationX = -14f * (1f - progress)
                             transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
-                            cameraDistance = 12f * density
+                            cameraDistance = 12f * this.density
                         }
                     },
                 )
