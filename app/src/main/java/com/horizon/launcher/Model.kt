@@ -223,6 +223,28 @@ data class LauncherSettings(
     val pageEffect: String = "depth",
     /** The home screen floats and tilts gently as you move the phone. */
     val livingDepth: Boolean = true,
+    /** Rain, snow or sun rays over the wallpaper, following the real weather. */
+    val liveWeather: Boolean = true,
+    /** Clock and calendar icons that show the real time and date. */
+    val liveIcons: Boolean = true,
+    val haptics: Boolean = true,
+    /** "off", "soft" or "crisp" */
+    val sounds: String = "off",
+    val clipboardHistory: Boolean = true,
+    /** Morning briefing card on Today (5 am – noon). */
+    val briefing: Boolean = true,
+    /** Bedtime: night theme, Focus and a calmer home screen between these minutes of the day. */
+    val bedtimeOn: Boolean = false,
+    val bedtimeStart: Int = 22 * 60,
+    val bedtimeEnd: Int = 7 * 60,
+    /** Car mode turns on when this Bluetooth device connects (its name). */
+    val carDevice: String = "",
+    /** Apps a guest can use in Guest mode. */
+    val guestApps: List<String> = emptyList(),
+    /** Move around the home screen with a game controller or keyboard. */
+    val controllerMode: Boolean = false,
+    /** The shared sync file (a content:// address from the file picker). */
+    val syncUri: String = "",
     /** Severe weather warnings (US, National Weather Service). */
     val weatherAlerts: Boolean = true,
     val showScreenTime: Boolean = true,
@@ -343,6 +365,19 @@ data class LauncherSettings(
         .put("iconGloss", iconGloss)
         .put("pageEffect", pageEffect)
         .put("livingDepth", livingDepth)
+        .put("liveWeather", liveWeather)
+        .put("liveIcons", liveIcons)
+        .put("haptics", haptics)
+        .put("sounds", sounds)
+        .put("clipHistory", clipboardHistory)
+        .put("briefing", briefing)
+        .put("bedtimeOn", bedtimeOn)
+        .put("bedStart", bedtimeStart)
+        .put("bedEnd", bedtimeEnd)
+        .put("carDevice", carDevice)
+        .put("guestApps", JSONArray(guestApps))
+        .put("controller", controllerMode)
+        .put("syncUri", syncUri)
         .put("wxAlerts", weatherAlerts)
         .put("screenTime", showScreenTime)
         .put("batteryHealth", showBatteryHealth)
@@ -434,6 +469,19 @@ data class LauncherSettings(
                 iconGloss = o.optBoolean("iconGloss", true),
                 pageEffect = o.optString("pageEffect", "depth"),
                 livingDepth = o.optBoolean("livingDepth", true),
+                liveWeather = o.optBoolean("liveWeather", true),
+                liveIcons = o.optBoolean("liveIcons", true),
+                haptics = o.optBoolean("haptics", true),
+                sounds = o.optString("sounds", "off"),
+                clipboardHistory = o.optBoolean("clipHistory", true),
+                briefing = o.optBoolean("briefing", true),
+                bedtimeOn = o.optBoolean("bedtimeOn", false),
+                bedtimeStart = o.optInt("bedStart", 22 * 60),
+                bedtimeEnd = o.optInt("bedEnd", 7 * 60),
+                carDevice = o.optString("carDevice", ""),
+                guestApps = o.optJSONArray("guestApps").toStringList(),
+                controllerMode = o.optBoolean("controller", false),
+                syncUri = o.optString("syncUri", ""),
                 weatherAlerts = o.optBoolean("wxAlerts", true),
                 showScreenTime = o.optBoolean("screenTime", true),
                 showBatteryHealth = o.optBoolean("batteryHealth", true),

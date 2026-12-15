@@ -43,6 +43,8 @@ enum class GestureAction(val id: String, val label: String) {
     Radar("radar", "Flight radar"),
     Compass("compass", "Compass"),
     Note("note", "New note"),
+    Clipboard("clipboard", "Clipboard history"),
+    Car("car", "Car mode"),
     Settings("settings", "Horizon settings"),
     Wheel("wheel", "Add menu"),
     Recents("recents", "Recent apps"),
@@ -112,6 +114,8 @@ fun runGesture(context: Context, vm: LauncherViewModel, id: String) {
         GestureAction.Radar -> vm.showOverlay(LauncherViewModel.Overlay.Radar)
         GestureAction.Compass -> vm.showOverlay(LauncherViewModel.Overlay.Compass)
         GestureAction.Note -> vm.newNote()
+        GestureAction.Clipboard -> vm.showOverlay(LauncherViewModel.Overlay.Clipboard)
+        GestureAction.Car -> vm.showOverlay(LauncherViewModel.Overlay.Car)
         GestureAction.Settings -> vm.openSettings(true)
         GestureAction.Wheel -> vm.showOverlay(LauncherViewModel.Overlay.Wheel)
         GestureAction.Recents -> if (!IslandOverlayService.globalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_RECENTS)) {

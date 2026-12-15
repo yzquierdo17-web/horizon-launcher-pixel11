@@ -1,5 +1,7 @@
 package com.horizon.launcher
 
+import androidx.compose.runtime.mutableFloatStateOf
+
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.border
@@ -8,6 +10,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.runtime.produceState
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.ContentPaste
+import androidx.compose.material.icons.outlined.DirectionsCar
+import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.Settings
 import android.annotation.SuppressLint
 import android.app.ActivityOptions
@@ -151,6 +156,7 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
@@ -174,7 +180,12 @@ fun LauncherScreen(
     val font = if (settings.appFont == "system") null else InterFamily
     // Automatic theme: the day look after sunrise, the night look after sunset.
     val daytime by vm.daytime.collectAsState()
-    val themeId = if (settings.autoTheme) (if (daytime) settings.dayTheme else settings.nightTheme) else settings.theme
+    val bedtime by vm.bedtime.collectAsState()
+    val themeId = when {
+        bedtime -> settings.nightTheme
+        settings.autoTheme -> if (daytime) settings.dayTheme else settings.nightTheme
+        else -> settings.theme
+    }
     val look = HorizonLook.of(themeId)
     val baseColors = MaterialTheme.colorScheme
     val themeContext = LocalContext.current
@@ -558,6 +569,21 @@ private fun LauncherContent(
             LauncherViewModel.Overlay.Note -> OnSurface {
                 NoteScreen(vm) { vm.showOverlay(null) }
             }
+            LauncherViewModel.Overlay.Clipboard -> OnSurface {
+                ClipboardScreen(vm) { vm.showOverlay(null) }
+            }
+            LauncherViewModel.Overlay.Car -> CarScreen(vm) { vm.showOverlay(null) }
+            LauncherViewModel.Overlay.GuestApps -> OnSurface {
+                AppChecklistScreen(
+                    title = "Guest apps",
+                    subtitle = "The only apps shown in guest mode",
+                    apps = visibleApps,
+                    selected = settings.guestApps.toSet(),
+                    onToggle = { app, on ->
+                        vm.updateSettings { it.copy(guestApps = if (on) (it.guestApps + app.key).distinct() else it.guestApps - app.key) }
+                    },
+                ) { vm.showOverlay(null) }
+            }
             LauncherViewModel.Overlay.Favorites -> OnSurface {
                 AppChecklistScreen(
                     title = "Favourites",
@@ -574,6 +600,8 @@ private fun LauncherContent(
             }
             null -> Unit
         }
+        val guestOn by vm.guest.collectAsState()
+        if (guestOn) GuestScreen(vm)
         // Undo for 10 seconds after removing something or resetting.
         UndoBar(
             vm,
@@ -719,6 +747,16 @@ private fun HomeScreen(
                 )
             },
     ) {
+        // Live weather behind the icons: rain, snow, sun rays, stars, fog.
+        if (settings.liveWeather && !settings.smoothMode) {
+            val wx by vm.weather.collectAsState()
+            LiveWeatherLayer(wx, Modifier.fillMaxSize())
+        }
+        // A soft tick as each page settles.
+        val pageView = LocalView.current
+        LaunchedEffect(pager) {
+            snapshotFlow { pager.settledPage }.drop(1).collect { Feedback.play(pageView, Feel.Page) }
+        }
         // Soft scrim at the bottom so the dock stays readable on bright wallpapers
         Box(
             Modifier
@@ -1323,6 +1361,7 @@ private fun AppDrawerBody(
 
     // Search everything: a quick answer (math or units), then apps, contacts and phone settings.
     val context = LocalContext.current
+    val view = LocalView.current
     val minimal = settings.minimalMode
     val answer = remember(query) { calculate(query) ?: convertUnits(query) }
     val settingsHits = remember(query) { searchSettings(query).distinctBy { it.label } }
@@ -1369,6 +1408,9 @@ private fun AppDrawerBody(
             .take(5)
     }
     val showSuggestions = query.isBlank() && suggested.isNotEmpty() && group == null
+    val recent = remember(apps.size, showSuggestions) {
+        if (!showSuggestions) emptyList() else vm.recentlyInstalled().filter { r -> suggested.none { it.key == r.key } }
+    }
     val showGroups = query.isBlank() && groups.isNotEmpty()
     val headerCount = (if (showSuggestions) 2 else 0) + (if (showGroups) 1 else 0)
     val letterIndex = remember(filtered, query, headerCount) {
@@ -1548,6 +1590,46 @@ private fun AppDrawerBody(
                         AnswerCard(query = query, answer = answer)
                     }
                 }
+                val commands = remember(query) { SmartSearch.parse(context, query) }
+                commands.forEachIndexed { ci, cmd ->
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "cmd-$ci-${cmd.title}") {
+                        ResultRow(cmd.icon, cmd.title, cmd.subtitle ?: "Do it") {
+                            Feedback.play(view, Feel.Success)
+                            close()
+                            cmd.run(context)
+                        }
+                    }
+                }
+                if (settings.clipboardHistory && query.trim().length >= 3 && listOf("clipboard", "copied", "paste", "clips").any {
+                        it.startsWith(query.trim().lowercase()) || query.trim().lowercase().startsWith(it)
+                    }) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "clipboard") {
+                        ResultRow(Icons.Outlined.ContentPaste, "Clipboard history", "Things you copied lately") {
+                            close()
+                            vm.showOverlay(LauncherViewModel.Overlay.Clipboard)
+                        }
+                    }
+                }
+                if (query.trim().length >= 3 && listOf("car mode", "driving", "car").any {
+                        it.startsWith(query.trim().lowercase()) || query.trim().lowercase().startsWith(it)
+                    }) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "car") {
+                        ResultRow(Icons.Outlined.DirectionsCar, "Car mode", "Big buttons for the road") {
+                            close()
+                            vm.showOverlay(LauncherViewModel.Overlay.Car)
+                        }
+                    }
+                }
+                if (query.trim().length >= 4 && listOf("guest mode", "guest").any {
+                        it.startsWith(query.trim().lowercase()) || query.trim().lowercase().startsWith(it)
+                    }) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "guest") {
+                        ResultRow(Icons.Outlined.PersonOutline, "Guest mode", "Hand over your phone safely") {
+                            close()
+                            vm.setGuest(true)
+                        }
+                    }
+                }
                 if (query.trim().length >= 3 && listOf("note", "notes", "memo", "jot").any {
                         it.startsWith(query.trim().lowercase()) || query.trim().lowercase().startsWith(it)
                     }) {
@@ -1602,6 +1684,23 @@ private fun AppDrawerBody(
                                 }
                             }
                             repeat(5 - suggested.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                    if (recent.isNotEmpty()) {
+                        item(span = { GridItemSpan(maxLineSpan) }, key = "recent-h") {
+                            Text(
+                                "New this week",
+                                color = LocalInk.current.copy(alpha = 0.6f), fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                                modifier = Modifier.padding(start = 14.dp, top = 6.dp, bottom = 2.dp),
+                            )
+                        }
+                        item(span = { GridItemSpan(maxLineSpan) }, key = "recent") {
+                            Row(Modifier.fillMaxWidth()) {
+                                recent.take(5).forEach { app ->
+                                    Box(Modifier.weight(1f)) { DrawerAppIcon(app, vm, drag, dockKeys, onLaunch, close, onDrop) }
+                                }
+                                repeat(5 - recent.take(5).size) { Spacer(Modifier.weight(1f)) }
+                            }
                         }
                     }
                     item(span = { GridItemSpan(maxLineSpan) }, key = "divider") {
@@ -1929,10 +2028,12 @@ private fun FastScroller(letters: List<String>, onSelect: (String) -> Unit, modi
     val view = LocalView.current
     var active by remember { mutableStateOf<String?>(null) }
     var heightPx by remember { mutableIntStateOf(1) }
+    var fingerY by remember { mutableFloatStateOf(0f) }
     val currentLetters by rememberUpdatedState(letters)
     val currentOnSelect by rememberUpdatedState(onSelect)
 
     fun pick(y: Float) {
+        fingerY = y.coerceIn(0f, heightPx.toFloat())
         val list = currentLetters
         if (list.isEmpty()) return
         val letter = list[((y / heightPx) * list.size).toInt().coerceIn(0, list.lastIndex)]
@@ -1981,11 +2082,16 @@ private fun FastScroller(letters: List<String>, onSelect: (String) -> Unit, modi
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .offset(x = (-72).dp)
-                    .size(60.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
+                    .align(Alignment.TopStart)
+                    .offset { IntOffset((-80).dp.roundToPx(), (fingerY - 36.dp.toPx()).roundToInt()) }
+                    .size(72.dp)
+                    .shadow(12.dp, RoundedCornerShape(topStartPercent = 50, bottomStartPercent = 50, topEndPercent = 50, bottomEndPercent = 12))
+                    .clip(RoundedCornerShape(topStartPercent = 50, bottomStartPercent = 50, topEndPercent = 50, bottomEndPercent = 12))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)),
+                        ),
+                    ),
             ) {
                 Text(letter, color = MaterialTheme.colorScheme.onPrimaryContainer, fontSize = 28.sp, fontWeight = FontWeight.Medium)
             }

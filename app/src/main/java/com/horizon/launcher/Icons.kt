@@ -114,6 +114,7 @@ fun LauncherIcon(
     Box(modifier.alpha(if (hidden) 0f else 1f), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier
+                .controllerFocus(LocalSettings.current.controllerMode, onActivate = { tap() }, onMenu = { menuOpen = true })
                 .clip(RoundedCornerShape(18.dp))
                 .onGloballyPositioned {
                     origin = it.positionInRoot()
@@ -236,6 +237,11 @@ fun AppImage(app: AppEntry, size: Dp = scaledIconSize()) {
             filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
             modifier = Modifier.size(size).iconDepth(gloss).then(if (dimmed) Modifier.alpha(0.5f) else Modifier),
         )
+        // Live icons: the clock shows the real time, the calendar today's date.
+        if (settings.liveIcons && !dimmed) {
+            val kind = remember(app.packageName) { liveIconKind(app.packageName) }
+            if (kind != null) LiveIconFace(kind, Modifier.size(size).iconDepth(gloss))
+        }
         if (count > 0) NotificationDot(count, settings.dotCounts, Modifier.align(Alignment.TopEnd))
     }
 }

@@ -59,12 +59,15 @@ class MainActivity : ComponentActivity() {
             "radar" -> vm.showOverlay(LauncherViewModel.Overlay.Radar)
             "today" -> vm.openToday()
             "note" -> vm.newNote()
+            "clipboard" -> vm.showOverlay(LauncherViewModel.Overlay.Clipboard)
+            "car" -> vm.showOverlay(LauncherViewModel.Overlay.Car)
         }
         pendingWidgetId = savedInstanceState?.getInt(KEY_PENDING, -1) ?: -1
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
+        Feedback.host = java.lang.ref.WeakReference(window.decorView)
         setContent {
             HorizonTheme {
                 LauncherScreen(
@@ -76,6 +79,12 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    // Android only lets an app read the clipboard while it has focus, so save new copies here.
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) window.decorView.postDelayed({ vm.captureClipboard() }, 250)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -121,6 +130,8 @@ class MainActivity : ComponentActivity() {
             "compass" -> { vm.showOverlay(LauncherViewModel.Overlay.Compass); return }
             "today" -> { vm.openToday(); return }
             "note" -> { vm.newNote(); return }
+            "clipboard" -> { vm.showOverlay(LauncherViewModel.Overlay.Clipboard); return }
+            "car" -> { vm.showOverlay(LauncherViewModel.Overlay.Car); return }
         }
         vm.onHomePressed(alreadyOnTop)
     }

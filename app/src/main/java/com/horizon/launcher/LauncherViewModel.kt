@@ -186,6 +186,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         GestureTuning.set(_settings.value.gestureSensitivity)
+        Feedback.hapticsOn = _settings.value.haptics
+        Feedback.soundTheme = _settings.value.sounds
     }
 
     override fun onCleared() {
@@ -228,6 +230,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             refreshScreenTime()
             applyDailyWallpaper()
             startDayClock()
+            checkBedtime()
+            watchCar()
+            syncNow()
+            pushGlanceWidget()
         }
         if (radarPaused && _overlay.value == Overlay.Radar) startRadar(radarRadius)
         radarPaused = false
@@ -326,7 +332,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         weatherFetchedAt = System.currentTimeMillis()
         viewModelScope.launch(Dispatchers.IO) {
             val w = runCatching { weatherRepo.fetch(s.weatherCity, fahrenheit) }.getOrNull()
-            if (w != null) _weather.value = w else weatherFetchedAt = 0L // retry next time
+            if (w != null) { _weather.value = w; pushGlanceWidget() } else weatherFetchedAt = 0L // retry next time
         }
     }
 
@@ -996,6 +1002,12 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (old.sportsTeams != new.sportsTeams) refreshSports(force = true)
         GestureTuning.set(new.gestureSensitivity)
+        Feedback.hapticsOn = new.haptics
+        Feedback.soundTheme = new.sounds
+        if (new.carDevice != old.carDevice) watchCar()
+        if (new.bedtimeOn != old.bedtimeOn || new.bedtimeStart != old.bedtimeStart || new.bedtimeEnd != old.bedtimeEnd) checkBedtime()
+        if (new.syncUri != old.syncUri && new.syncUri.isNotBlank()) syncNow()
+        else if (new.syncUri.isNotBlank() && (new.newsKeywords != old.newsKeywords || new.sportsTeams != old.sportsTeams || new.stocks != old.stocks)) syncNow(writeOnly = true)
         if (new.weatherAlerts && !old.weatherAlerts) refreshAlerts(force = true)
         if (!new.weatherAlerts) _alerts.value = emptyList()
         if (new.showScreenTime && !old.showScreenTime) refreshScreenTime()
@@ -1236,6 +1248,18 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun newNote() { _editingNote.value = null; showOverlay(Overlay.Note) }
     fun editNote(n: Note) { _editingNote.value = n; showOverlay(Overlay.Note) }
 
+    /** Keeps the Horizon glance widget's weather and next-event lines current. */
+    fun pushGlanceWidget() {
+        val ctx = getApplication<Application>()
+        val w = _weather.value
+        val weatherLine = w?.let { x ->
+            "${x.temp}°" + (x.high?.let { h -> x.low?.let { l -> "  ·  H $h°  L $l°" } } ?: "")
+        }
+        val next = runCatching { calendar.eventsToday().firstOrNull { it.begin > System.currentTimeMillis() && !it.allDay } }.getOrNull()
+        val eventLine = next?.let { "Next: ${it.title} · ${eventWhen(it, ctx).substringAfter("· ")}" }
+        GlanceWidget.update(ctx, weatherLine, eventLine)
+    }
+
     fun saveNote(id: Long?, text: String) {
         val t = text.trim()
         val list = _notes.value.toMutableList()
@@ -1249,6 +1273,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         val sorted = list.sortedByDescending { it.time }
         _notes.value = sorted
         NotesStore.save(getApplication(), sorted)
+        syncNow(writeOnly = true)
     }
 
     fun deleteNote(n: Note) {
@@ -1282,6 +1307,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             while (true) {
                 delay(60_000)
                 _daytime.value = isDaytimeNow()
+                checkBedtime()
             }
         }
     }
@@ -1308,6 +1334,147 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         updateSettings { it.copy(appIcons = it.appIcons + (key to "pack:$pack:$drawable")) }
     }
 
+    // ---------- Clipboard history ----------
+
+    private val _clips = MutableStateFlow(ClipboardHistory.load(app))
+    val clips: StateFlow<List<Clip>> = _clips.asStateFlow()
+
+    /** Called when Horizon comes to the front (the only time Android lets it read the clipboard). */
+    fun captureClipboard() {
+        if (!_settings.value.clipboardHistory || _guest.value) return
+        ClipboardHistory.capture(getApplication())?.let { _clips.value = it }
+    }
+
+    fun removeClip(c: Clip) { _clips.value = _clips.value - c; ClipboardHistory.save(getApplication(), _clips.value) }
+    fun togglePinClip(c: Clip) {
+        _clips.value = _clips.value.map { if (it == c) it.copy(pinned = !it.pinned) else it }
+        ClipboardHistory.save(getApplication(), _clips.value)
+        toast(if (c.pinned) "Unpinned" else "Pinned")
+    }
+    fun clearClips() { _clips.value = _clips.value.filter { it.pinned }; ClipboardHistory.save(getApplication(), _clips.value) }
+
+    // ---------- Guest mode ----------
+
+    private val _guest = MutableStateFlow(prefs.getBoolean("guest_on", false))
+    val guest: StateFlow<Boolean> = _guest.asStateFlow()
+
+    fun setGuest(on: Boolean) {
+        _guest.value = on
+        prefs.edit().putBoolean("guest_on", on).apply()
+        if (on) { closeDrawer(); openSettings(false); showOverlay(null) }
+        toast(if (on) "Guest mode on" else "Welcome back")
+    }
+
+    // ---------- Car mode and bedtime ----------
+
+    /** Turns car mode on when your car's Bluetooth connects, and off when it disconnects. */
+    private val carReceiver = object : android.content.BroadcastReceiver() {
+        @android.annotation.SuppressLint("MissingPermission")
+        override fun onReceive(c: android.content.Context, i: Intent) {
+            val car = _settings.value.carDevice
+            if (car.isBlank()) return
+            val dev = if (android.os.Build.VERSION.SDK_INT >= 33) {
+                i.getParcelableExtra(android.bluetooth.BluetoothDevice.EXTRA_DEVICE, android.bluetooth.BluetoothDevice::class.java)
+            } else {
+                @Suppress("DEPRECATION") i.getParcelableExtra(android.bluetooth.BluetoothDevice.EXTRA_DEVICE)
+            }
+            val name = runCatching { dev?.name }.getOrNull() ?: return
+            if (name != car) return
+            when (i.action) {
+                android.bluetooth.BluetoothDevice.ACTION_ACL_CONNECTED -> showOverlay(Overlay.Car)
+                android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED -> if (_overlay.value == Overlay.Car) showOverlay(null)
+            }
+        }
+    }
+    private var carReceiverOn = false
+
+    fun watchCar() {
+        if (carReceiverOn || _settings.value.carDevice.isBlank()) return
+        runCatching {
+            ContextCompat.registerReceiver(
+                getApplication(), carReceiver,
+                android.content.IntentFilter().apply {
+                    addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_CONNECTED)
+                    addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED)
+                },
+                ContextCompat.RECEIVER_EXPORTED,
+            )
+            carReceiverOn = true
+        }
+    }
+
+    private val _bedtime = MutableStateFlow(false)
+    /** Inside your bedtime window: night look, Focus on, no news. */
+    val bedtime: StateFlow<Boolean> = _bedtime.asStateFlow()
+    private var bedtimeTurnedFocusOn = false
+
+    private fun checkBedtime() {
+        val s = _settings.value
+        val now = Routines.isBedtime(s)
+        if (now == _bedtime.value) return
+        _bedtime.value = now
+        if (now && !s.focusOn) { bedtimeTurnedFocusOn = true; setFocus(true); toast("Bedtime: Focus is on") }
+        if (!now && bedtimeTurnedFocusOn) { bedtimeTurnedFocusOn = false; setFocus(false) }
+    }
+
+    // ---------- Sync ----------
+
+    private var lastSyncWrite = 0L
+
+    /** Reads the shared sync file and takes in what other devices changed, then writes ours back. */
+    fun syncNow(writeOnly: Boolean = false) {
+        val uriText = _settings.value.syncUri
+        if (uriText.isBlank()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            val ctx = getApplication<Application>()
+            val uri = android.net.Uri.parse(uriText)
+            val me = DeviceProfile.name()
+            if (!writeOnly) {
+                val remote = SyncFile.read(ctx, uri)
+                val seen = prefs.getLong("sync_seen", 0L)
+                if (remote != null && remote.optLong("updated") > seen && remote.optString("device") != me) {
+                    val theirNotes = SyncFile.notesOf(remote)
+                    val merged = (theirNotes + _notes.value).groupBy { it.id }.map { (_, v) -> v.maxBy { it.time } }.sortedByDescending { it.time }
+                    withContext(Dispatchers.Main) {
+                        _notes.value = merged
+                        NotesStore.save(ctx, merged)
+                        updateSettings {
+                            it.copy(
+                                newsKeywords = (it.newsKeywords + SyncFile.strings(remote, "newsKeywords")).distinct(),
+                                sportsTeams = (it.sportsTeams + SyncFile.strings(remote, "sports")).distinct(),
+                                stocks = (it.stocks + SyncFile.strings(remote, "stocks")).distinct(),
+                                newsSaved = (it.newsSaved + (remote.optJSONArray("newsSaved")?.let { a ->
+                                    (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let(::storyFromJson) }
+                                } ?: emptyList())).distinctBy { s -> s.link }.takeLast(200),
+                            )
+                        }
+                        remote.optJSONObject("emoji")?.let { e -> EmojiBatteryPrefs.update(ctx) { EmojiBatteryStyle.fromJson(e) } }
+                    }
+                    prefs.edit().putLong("sync_seen", remote.optLong("updated")).apply()
+                }
+            }
+            val data = SyncFile.build(_settings.value, _notes.value, EmojiBatteryPrefs.style.value, me)
+            if (SyncFile.write(ctx, uri, data)) {
+                lastSyncWrite = data.optLong("updated")
+                prefs.edit().putLong("sync_seen", lastSyncWrite).putLong("sync_at", lastSyncWrite).apply()
+            }
+        }
+    }
+
+    fun lastSyncTime(): Long = prefs.getLong("sync_at", 0L)
+
+    // ---------- Recently installed ----------
+
+    /** Apps installed in the last week, newest first (for the drawer's row). */
+    fun recentlyInstalled(): List<AppEntry> {
+        val pm = getApplication<Application>().packageManager
+        val week = System.currentTimeMillis() - 7 * 24 * 3600_000L
+        return _apps.value.filter { !it.isPaused }.mapNotNull { a ->
+            val t = runCatching { pm.getPackageInfo(a.packageName, 0).firstInstallTime }.getOrNull() ?: return@mapNotNull null
+            if (t > week) a to t else null
+        }.sortedByDescending { it.second }.map { it.first }.take(6)
+    }
+
     private val _todaySignal = MutableStateFlow(0)
     /** Goes up by one each time something asks for the Today page. */
     val todaySignal: StateFlow<Int> = _todaySignal.asStateFlow()
@@ -1317,6 +1484,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun openDrawer(focusSearch: Boolean = false) {
+        Feedback.play(Feel.Open)
         _searchFocus.value = focusSearch
         _drawerOpen.value = true
     }
@@ -1339,7 +1507,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Full-screen helpers opened from the add wheel (or Settings, for Icon style). */
-    enum class Overlay { Wheel, AddApp, IconStyle, HiddenApps, FocusApps, Favorites, ClockFaces, Radar, Customize, EmojiBattery, Compass, Note }
+    enum class Overlay { Wheel, AddApp, IconStyle, HiddenApps, FocusApps, Favorites, ClockFaces, Radar, Customize, EmojiBattery, Compass, Note, Clipboard, Car, GuestApps }
 
     /** Choose the clock face (keeps the older Compact / Dial switches in step). */
     fun setClockFace(face: ClockFace) = updateSettings {
@@ -1356,6 +1524,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun iconPacks(): List<IconPackInfo> = installedIconPacks(getApplication())
 
     fun onHomePressed(alreadyOnTop: Boolean) {
+        if (_guest.value) return // Guest mode stays until it's unlocked
         val wasOverlay = _drawerOpen.value || _openFolder.value != null || _widgetPicker.value ||
             _settingsOpen.value || _overlay.value != null
         showOverlay(null)
@@ -1529,6 +1698,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun drop(payload: DragPayload, target: DropTarget) {
+        Feedback.play(Feel.Drop)
         val items = _items.value
         val dock = _dock.value
         val dragged = (payload as? DragPayload.FromHome)?.let { p -> items.firstOrNull { it.id == p.itemId } }

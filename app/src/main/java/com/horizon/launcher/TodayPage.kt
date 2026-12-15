@@ -171,6 +171,7 @@ fun TodayPage(
     val settings by vm.settings.collectAsState()
     val news by vm.news.collectAsState()
     val newsLoading by vm.newsLoading.collectAsState()
+    val bedtime by vm.bedtime.collectAsState()
     val newsUi = remember { NewsUiState() }
     LaunchedEffect(Unit) { vm.refreshNews() }
     val unread = remember(badges, apps) {
@@ -356,6 +357,7 @@ fun TodayPage(
                 }
             }
 
+            if (settings.briefing) item(key = "briefing") { BriefingCard(vm) }
             if (settings.weatherAlerts) item(key = "wx-alerts") { AlertsCard(vm) }
             if (settings.showNowPlaying) item(key = "now-playing") { NowPlayingCard() }
             if (settings.showNotes) item(key = "notes") { NotesCard(vm) }
@@ -370,7 +372,8 @@ fun TodayPage(
 
         }
         val discover: LazyListScope.() -> Unit = {
-            newsSection(vm, settings, news, newsLoading, newsUi)
+            // Bedtime routine: no news feed at night.
+            newsSection(vm, if (bedtime) settings.copy(showNews = false) else settings, news, newsLoading, newsUi)
 
             item {
                 Text(

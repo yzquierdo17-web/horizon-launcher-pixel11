@@ -600,6 +600,7 @@ fun SettingsScreen(
                 }
             }
 
+            newSettings(vm, s)
             moreSettings(vm, s, apps)
 
             item { Section("Backup") }
@@ -689,7 +690,7 @@ fun SettingsScreen(
 }
 
 object BuildConfigVersion {
-    const val NAME = "0.29"
+    const val NAME = "0.30"
 }
 
 @Composable

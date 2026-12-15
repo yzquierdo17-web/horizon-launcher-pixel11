@@ -144,6 +144,7 @@ val BarActions: List<Pair<String, String>> = listOf(
     "assistant" to "Assistant",
     "compass" to "Compass",
     "note" to "New note",
+    "clipboard" to "Clipboard history",
 )
 
 fun barActionLabel(id: String, apps: List<AppEntry>): String =
@@ -168,6 +169,7 @@ fun runBarAction(context: Context, id: String) {
         id == "assistant" -> context.startSafely(Intent(Intent.ACTION_VOICE_COMMAND))
         id == "compass" -> context.startSafely(Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN, "compass"))
         id == "note" -> context.startSafely(Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN, "note"))
+        id == "clipboard" -> context.startSafely(Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN, "clipboard"))
     }
 }
 

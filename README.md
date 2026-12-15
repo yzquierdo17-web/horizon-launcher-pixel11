@@ -10,6 +10,17 @@ Both are always here: `releases/latest/download/Horizon.apk` and `releases/lates
 **Moto G Power:** install the same Horizon.apk. On first launch Horizon spots the slower chip and turns on **Smooth mode** (no wallpaper blur, parallax or drawer ripple, smaller news pictures, lighter radar) so it stays fluid. You can switch it off in Settings → Look.
 
 ## Features
+
+### New in 0.30
+- **One-tap looks**: Glass, Neon, Minimal, Paper, Night, Nature, Day & night. Each one sets the theme, 3D, page turn, clock and emoji battery together.
+- **Aurora live wallpaper** that drifts and leans with the phone. **Live weather** (rain, snow, sun, stars, fog) behind your icons. **Live clock and calendar icons**.
+- **Horizon widgets**: a glass Glance widget (time, weather, next event) and a Photo frame.
+- **Haptics and sound themes** (Soft wood, Crisp glass).
+- **Smart search commands**: timers, alarms, call/text contacts, directions, play music, quick settings, flashlight.
+- **Clipboard history**, which skips passwords. **Morning briefing** with Read it to me.
+- **Routines**: Bedtime (night theme, Focus, no news) and **Car mode**, which opens when your car's Bluetooth connects.
+- **Guest mode** (pick apps; exit with fingerprint). **Controller mode** (D-pad + A/Y). **Sync** between devices through a file in Google Drive.
+- The drawer shows a "New this week" row, and the letter bubble follows your finger.
 - Big clock and date (tap the clock for alarms, the date for your calendar)
 - Dock of up to 5 apps with a frosted background
 - Swipe up, or tap **Search apps**, to open the app drawer
