@@ -1408,6 +1408,7 @@ private fun AppDrawerBody(
             .take(5)
     }
     val showSuggestions = query.isBlank() && suggested.isNotEmpty() && group == null
+    val commands = remember(query) { SmartSearch.parse(context, query) }
     val recent = remember(apps.size, showSuggestions) {
         if (!showSuggestions) emptyList() else vm.recentlyInstalled().filter { r -> suggested.none { it.key == r.key } }
     }
@@ -1590,7 +1591,6 @@ private fun AppDrawerBody(
                         AnswerCard(query = query, answer = answer)
                     }
                 }
-                val commands = remember(query) { SmartSearch.parse(context, query) }
                 commands.forEachIndexed { ci, cmd ->
                     item(span = { GridItemSpan(maxLineSpan) }, key = "cmd-$ci-${cmd.title}") {
                         ResultRow(cmd.icon, cmd.title, cmd.subtitle ?: "Do it") {
