@@ -19,6 +19,8 @@ data class IslandPlacement(
     val scale: Float = 1f,
     /** Keep a small black pill showing when nothing's happening, like iPhone. */
     val showIdle: Boolean = true,
+    /** Show new notifications only in the island, not also as Android's pop-up banner. */
+    val onlyIsland: Boolean = true,
 )
 
 object IslandPrefs {
@@ -42,6 +44,7 @@ object IslandPrefs {
                 top = p.getFloat("top", -1f),
                 scale = p.getFloat("scale", 1f),
                 showIdle = p.getBoolean("showIdle", true),
+                onlyIsland = p.getBoolean("onlyIsland", true),
             )
             loaded = true
         }
@@ -59,7 +62,9 @@ object IslandPrefs {
             .putFloat("top", v.top)
             .putFloat("scale", v.scale)
             .putBoolean("showIdle", v.showIdle)
+            .putBoolean("onlyIsland", v.onlyIsland)
             .apply()
+        HeadsUp.sync(context)
     }
 
     fun setEditing(on: Boolean) {
@@ -108,4 +113,39 @@ object IslandDiagnostics {
 
     fun clear(context: Context) =
         context.getSharedPreferences("island", Context.MODE_PRIVATE).edit().remove("lastError").remove("lastErrorBuild").apply()
+}
+
+/**
+ * Android's own pop-up banner ("heads-up") for new notifications. While the island is running and
+ * "Only in the island" is on, Horizon turns the banner off so each notification shows once, in the
+ * pill. It's switched back on as soon as the island stops, so you never miss anything.
+ * Needs the same one-time adb permission as the automatic emoji battery setup.
+ */
+object HeadsUp {
+    private const val KEY = "heads_up_notifications_enabled"
+
+    fun canControl(context: Context): Boolean = AutoHelper.canSwitchItself(context)
+
+    fun bannersOn(context: Context): Boolean =
+        runCatching { android.provider.Settings.Global.getInt(context.contentResolver, KEY, 1) != 0 }.getOrDefault(true)
+
+    /** Turns banners off while the island can show notifications, back on otherwise. */
+    fun sync(context: Context, islandRunning: Boolean = IslandHub.overlay.value) {
+        if (!canControl(context)) return
+        val p = IslandPrefs.load(context)
+        val prefs = context.getSharedPreferences("island", Context.MODE_PRIVATE)
+        val hide = p.enabled && p.onlyIsland && islandRunning && IslandHub.hasAccess(context)
+        runCatching {
+            if (hide) {
+                if (bannersOn(context)) {
+                    android.provider.Settings.Global.putInt(context.contentResolver, KEY, 0)
+                    prefs.edit().putBoolean("hidHeadsUp", true).apply()
+                }
+            } else if (prefs.getBoolean("hidHeadsUp", false)) {
+                // Only switch banners back on if Horizon was the one that turned them off.
+                android.provider.Settings.Global.putInt(context.contentResolver, KEY, 1)
+                prefs.edit().putBoolean("hidHeadsUp", false).apply()
+            }
+        }
+    }
 }

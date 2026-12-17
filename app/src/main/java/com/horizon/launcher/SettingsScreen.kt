@@ -332,6 +332,29 @@ fun SettingsScreen(
                                 android.widget.Toast.makeText(context, "Step 1 isn't running yet", android.widget.Toast.LENGTH_SHORT).show()
                             }
                         }
+                        var canHide by remember { mutableStateOf(HeadsUp.canControl(context)) }
+                        androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                            canHide = HeadsUp.canControl(context)
+                            HeadsUp.sync(context)
+                        }
+                        ToggleRow(
+                            "Notifications only in the island",
+                            when {
+                                !canHide -> "Needs a one-time permission from a computer. Tap Copy command below"
+                                placement.onlyIsland -> "Android's pop-up banner is off, so each notification shows once, in the pill. It comes back if the island stops"
+                                else -> "Off · notifications show in the pill and as Android's banner"
+                            },
+                            placement.onlyIsland && canHide,
+                        ) { v ->
+                            if (canHide) IslandPrefs.update(context) { it.copy(onlyIsland = v) }
+                        }
+                        if (!canHide) {
+                            ActionRow("Copy command", "Run it once with your phone plugged into a computer (USB debugging on): " + AutoHelper.ADB) {
+                                val cm = context.getSystemService(android.content.ClipboardManager::class.java)
+                                cm.setPrimaryClip(android.content.ClipData.newPlainText("adb", AutoHelper.ADB))
+                                android.widget.Toast.makeText(context, "Copied", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        }
                         ToggleRow(
                             "Resting pill",
                             "Keep a small black pill around the camera when nothing's happening, like iPhone",
@@ -690,7 +713,7 @@ fun SettingsScreen(
 }
 
 object BuildConfigVersion {
-    const val NAME = "0.30"
+    const val NAME = "0.31"
 }
 
 @Composable

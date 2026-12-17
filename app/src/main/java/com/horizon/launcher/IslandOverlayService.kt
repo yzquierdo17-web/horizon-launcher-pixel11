@@ -98,6 +98,7 @@ class IslandOverlayService : AccessibilityService(), LifecycleOwner, SavedStateR
             IslandDiagnostics.record(this, e)
         }
         lifecycleRegistry.currentState = Lifecycle.State.RESUMED
+        HeadsUp.sync(this, islandRunning = true)
         watchPlacement()
         watchEmojiBar()
         androidx.core.content.ContextCompat.registerReceiver(
@@ -276,6 +277,7 @@ class IslandOverlayService : AccessibilityService(), LifecycleOwner, SavedStateR
         runCatching { unregisterReceiver(plugged) }
         hideChargeAnimation()
         IslandHub._overlay.value = false
+        HeadsUp.sync(this, islandRunning = false)
         root?.let { v -> runCatching { wm?.removeView(v) } }
         root = null
         removeBar()
