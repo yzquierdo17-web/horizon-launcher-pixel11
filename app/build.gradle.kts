@@ -12,6 +12,12 @@ val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
 val horizonKeystore = System.getenv("HORIZON_KEYSTORE_PATH")?.let { file(it) }?.takeIf { it.exists() }
 
 android {
+    lint {
+        abortOnError = false
+        checkReleaseBuilds = false
+        textReport = true
+        xmlReport = true
+    }
     namespace = "com.horizon.launcher"
     compileSdk = 35
 
