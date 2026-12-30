@@ -269,7 +269,7 @@ fun CompassScreen(vm: LauncherViewModel, onClose: () -> Unit) {
                 reading = null
                 lastCardinal = -1
                 restart++
-                view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                view.performHapticFeedback(if (android.os.Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.LONG_PRESS)
             }
 
             Spacer(Modifier.height(22.dp))

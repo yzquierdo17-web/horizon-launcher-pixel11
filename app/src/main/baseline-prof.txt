@@ -1,0 +1,17 @@
+# Startup profile: Android pre-compiles these at install so Horizon opens and scrolls faster
+# from the first launch (Compose and other libraries ship their own profiles).
+HSPLcom/horizon/launcher/MainActivity;->**(**)**
+HSPLcom/horizon/launcher/LauncherViewModel;->**(**)**
+HSPLcom/horizon/launcher/LauncherScreenKt**;->**(**)**
+HSPLcom/horizon/launcher/IconsKt**;->**(**)**
+HSPLcom/horizon/launcher/ModelKt**;->**(**)**
+HSPLcom/horizon/launcher/LauncherSettings**;->**(**)**
+HSPLcom/horizon/launcher/AppRepository**;->**(**)**
+HSPLcom/horizon/launcher/DeviceLayout;->**(**)**
+HSPLcom/horizon/launcher/DepthKt**;->**(**)**
+HSPLcom/horizon/launcher/GlanceKt**;->**(**)**
+HSPLcom/horizon/launcher/WidgetsKt**;->**(**)**
+HSPLcom/horizon/launcher/IconStyleKt**;->**(**)**
+HSPLcom/horizon/launcher/IconRenderer;->**(**)**
+HSPLcom/horizon/launcher/**;->**(**)**
+Lcom/horizon/launcher/**;

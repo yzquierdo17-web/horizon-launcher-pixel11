@@ -219,7 +219,7 @@ fun LazyListScope.newSettings(vm: LauncherViewModel, s: LauncherSettings) {
                 NAction(
                     "Sync now",
                     if (at > 0) "Last synced " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(at)) else "Syncs every time Horizon opens",
-                ) { vm.syncNow(); vm.toast("Syncing…") }
+                ) { vm.syncNow(force = true); vm.toast("Syncing…") }
                 NAction("Stop syncing", "The file stays where it is") { vm.updateSettings { it.copy(syncUri = "") } }
             }
         }

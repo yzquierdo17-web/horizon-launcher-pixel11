@@ -397,7 +397,8 @@ class IslandListener : NotificationListenerService() {
             IslandHub._media.value = null
             return
         }
-        val md = c.metadata!!
+        // The player can drop its track info between calls, so never assume it's still there.
+        val md = c.metadata ?: run { IslandHub._media.value = null; return }
         val st = c.playbackState
         val title = md.getString(MediaMetadata.METADATA_KEY_TITLE)
             ?: md.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE).orEmpty()

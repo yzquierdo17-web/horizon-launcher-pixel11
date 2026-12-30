@@ -1006,7 +1006,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         Feedback.soundTheme = new.sounds
         if (new.carDevice != old.carDevice) watchCar()
         if (new.bedtimeOn != old.bedtimeOn || new.bedtimeStart != old.bedtimeStart || new.bedtimeEnd != old.bedtimeEnd) checkBedtime()
-        if (new.syncUri != old.syncUri && new.syncUri.isNotBlank()) syncNow()
+        if (new.syncUri != old.syncUri && new.syncUri.isNotBlank()) syncNow(force = true)
         else if (new.syncUri.isNotBlank() && (new.newsKeywords != old.newsKeywords || new.sportsTeams != old.sportsTeams || new.stocks != old.stocks)) syncNow(writeOnly = true)
         if (new.weatherAlerts && !old.weatherAlerts) refreshAlerts(force = true)
         if (!new.weatherAlerts) _alerts.value = emptyList()
@@ -1423,9 +1423,14 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private var lastSyncWrite = 0L
 
     /** Reads the shared sync file and takes in what other devices changed, then writes ours back. */
-    fun syncNow(writeOnly: Boolean = false) {
+    private var lastSyncRead = 0L
+
+    /** [force] skips the 10-minute wait between reads (the Sync now button, a new sync file). */
+    fun syncNow(writeOnly: Boolean = false, force: Boolean = false) {
         val uriText = _settings.value.syncUri
         if (uriText.isBlank()) return
+        if (!writeOnly && !force && System.currentTimeMillis() - lastSyncRead < 10 * 60_000L) return
+        if (!writeOnly) lastSyncRead = System.currentTimeMillis()
         viewModelScope.launch(Dispatchers.IO) {
             val ctx = getApplication<Application>()
             val uri = android.net.Uri.parse(uriText)

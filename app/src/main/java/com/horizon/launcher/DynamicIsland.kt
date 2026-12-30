@@ -314,7 +314,7 @@ private fun LiveIsland(dims: Dims, compactOffset: Dp, outsideTaps: Int, onWindow
         Box(
             Modifier
                 .padding(top = top.value.coerceAtLeast(0.dp))
-                .offset(x = if (wide) x.value else 0.dp)
+                .offset { androidx.compose.ui.unit.IntOffset(if (wide) x.value.roundToPx() else 0, 0) }
                 .size(w.value.coerceAtLeast(0.dp), h.value.coerceAtLeast(0.dp))
                 .graphicsLayer {
                     scaleX = press

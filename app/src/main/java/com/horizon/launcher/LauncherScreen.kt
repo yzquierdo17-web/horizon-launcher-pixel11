@@ -1371,15 +1371,18 @@ private fun AppDrawerBody(
     val settingsHits = remember(query) { searchSettings(query).distinctBy { it.label } }
     var contactsGranted by remember { mutableStateOf(hasContactsPermission(context)) }
     val contactHits by produceState(emptyList<ContactHit>(), query, contactsGranted) {
-        value = if (query.isBlank()) emptyList()
-        else withContext(Dispatchers.IO) { searchContacts(context, query) }
+        if (query.isBlank()) { value = emptyList(); return@produceState }
+        delay(120)
+        value = withContext(Dispatchers.IO) { searchContacts(context, query) }
     }
     val contactsPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         contactsGranted = granted
         vm.updateSettings { it.copy(contactsPromptDone = true) }
     }
     val eventHits by produceState(emptyList<Meeting>(), query) {
-        value = if (query.trim().length < 2) emptyList() else withContext(Dispatchers.IO) { vm.calendar.search(query) }
+        if (query.trim().length < 2) { value = emptyList(); return@produceState }
+        delay(150)
+        value = withContext(Dispatchers.IO) { vm.calendar.search(query) }
     }
     val webHits by produceState(emptyList<String>(), query, settings.webSuggestions) {
         value = emptyList()
@@ -1393,8 +1396,9 @@ private fun AppDrawerBody(
         mediaGranted = r.values.any { it } || hasMediaPermission(context)
     }
     val mediaHits by produceState(emptyList<MediaHit>(), query, mediaGranted, settings.searchMedia) {
-        value = if (!settings.searchMedia || query.trim().length < 2) emptyList()
-        else withContext(Dispatchers.IO) { searchMedia(context, query) }
+        if (!settings.searchMedia || query.trim().length < 2) { value = emptyList(); return@produceState }
+        delay(180)
+        value = withContext(Dispatchers.IO) { searchMedia(context, query) }
     }
     val hiddenCount = settings.hidden.size
     // When the drawer opens, apps ripple in one after another (only on open, not while scrolling).
