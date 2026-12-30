@@ -179,7 +179,7 @@ object SmartSearch {
                 arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
                 "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ?",
                 arrayOf("%$n%"),
-                "${ContactsContract.CommonDataKinds.Phone.TIMES_CONTACTED} DESC",
+                "${ContactsContract.CommonDataKinds.Phone.STARRED} DESC",
             )?.use { c -> if (c.moveToFirst()) c.getString(0) to c.getString(1) else null }
         }.getOrNull()
     }
@@ -210,6 +210,13 @@ object ClipboardHistory {
     /** Reads the clipboard now (only works while Horizon is in front). Returns the new list if it changed. */
     fun capture(context: Context): List<Clip>? = runCatching {
         val cm = context.getSystemService(ClipboardManager::class.java) ?: return null
+        // Reading the clip makes Android show "Horizon pasted from your clipboard", so only read
+        // when the description says something new was copied since last time.
+        val prefs = context.getSharedPreferences("horizon", Context.MODE_PRIVATE)
+        val stamp = cm.primaryClipDescription?.timestamp ?: return null
+        if (stamp <= prefs.getLong("clip_stamp", 0L)) return null
+        prefs.edit().putLong("clip_stamp", stamp).apply()
+        if (cm.primaryClipDescription?.hasMimeType("text/*") != true) return null
         val clip = cm.primaryClip ?: return null
         val desc = clip.description
         if (android.os.Build.VERSION.SDK_INT >= 33 && desc.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true) return null

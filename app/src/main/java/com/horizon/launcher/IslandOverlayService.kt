@@ -413,7 +413,7 @@ class IslandOverlayService : AccessibilityService(), LifecycleOwner, SavedStateR
             val path = if (Build.VERSION.SDK_INT >= 31) c.cutoutPath else null
             val r = RectF()
             if (path != null && !path.isEmpty) {
-                path.computeBounds(r, true)
+                @Suppress("DEPRECATION") path.computeBounds(r, true)
             } else {
                 val b = c.boundingRectTop.takeUnless { it.isEmpty } ?: return@let null
                 r.set(b)

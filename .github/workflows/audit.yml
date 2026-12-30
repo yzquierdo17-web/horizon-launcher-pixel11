@@ -18,6 +18,8 @@ jobs:
           grep -E "^w: " audit.log | sed 's#.*/launcher/##' > warnings.txt || true
           echo "Kotlin warnings: $(wc -l < warnings.txt)"
           cat warnings.txt
+          echo "===== LINT ====="
+          for f in app/build/reports/lint-results-*.txt; do grep -E "^[^ ].*: (Error|Warning): " "$f" | sed 's#.*/src/main/##' ; tail -2 "$f"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

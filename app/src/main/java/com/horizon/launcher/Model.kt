@@ -230,7 +230,7 @@ data class LauncherSettings(
     val haptics: Boolean = true,
     /** "off", "soft" or "crisp" */
     val sounds: String = "off",
-    val clipboardHistory: Boolean = true,
+    val clipboardHistory: Boolean = false,
     /** Morning briefing card on Today (5 am – noon). */
     val briefing: Boolean = true,
     /** Bedtime: night theme, Focus and a calmer home screen between these minutes of the day. */
@@ -369,7 +369,7 @@ data class LauncherSettings(
         .put("liveIcons", liveIcons)
         .put("haptics", haptics)
         .put("sounds", sounds)
-        .put("clipHistory", clipboardHistory)
+        .put("clipHistory2", clipboardHistory)
         .put("briefing", briefing)
         .put("bedtimeOn", bedtimeOn)
         .put("bedStart", bedtimeStart)
@@ -473,7 +473,7 @@ data class LauncherSettings(
                 liveIcons = o.optBoolean("liveIcons", true),
                 haptics = o.optBoolean("haptics", true),
                 sounds = o.optString("sounds", "off"),
-                clipboardHistory = o.optBoolean("clipHistory", true),
+                clipboardHistory = o.optBoolean("clipHistory2", false),
                 briefing = o.optBoolean("briefing", true),
                 bedtimeOn = o.optBoolean("bedtimeOn", false),
                 bedtimeStart = o.optInt("bedStart", 22 * 60),

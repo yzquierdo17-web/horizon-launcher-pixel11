@@ -26,7 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.AddToHomeScreen
+import androidx.compose.material.icons.automirrored.outlined.AddToHomeScreen
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -367,7 +367,7 @@ fun EmojiBatteryScreen(vm: LauncherViewModel, onClose: () -> Unit) {
                         .clickable { vm.addEmojiBatteryWidget() }.padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Outlined.AddToHomeScreen, null, tint = primary)
+                    Icon(Icons.AutoMirrored.Outlined.AddToHomeScreen, null, tint = primary)
                     Spacer(Modifier.width(14.dp))
                     Column {
                         Text("Add the widget to your home screen", color = LocalInk.current, fontSize = 15.sp, fontWeight = FontWeight.Medium)

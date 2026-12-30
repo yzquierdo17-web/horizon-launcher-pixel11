@@ -29,7 +29,8 @@ enum class AppGroup(val id: String, val label: String) {
                 ApplicationInfo.CATEGORY_NEWS -> News
                 ApplicationInfo.CATEGORY_MAPS -> Travel
                 ApplicationInfo.CATEGORY_PRODUCTIVITY -> Productivity
-                else -> if (info.flags and ApplicationInfo.FLAG_IS_GAME != 0) Games else Tools
+                // Older games only mark themselves with the legacy flag.
+                else -> if (@Suppress("DEPRECATION") (info.flags and ApplicationInfo.FLAG_IS_GAME) != 0) Games else Tools
             }
         }
 

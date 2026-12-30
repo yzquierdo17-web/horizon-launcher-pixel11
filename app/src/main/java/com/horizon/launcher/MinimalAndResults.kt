@@ -23,7 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Message
+import androidx.compose.material.icons.automirrored.outlined.Message
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -289,7 +289,7 @@ fun ContactRow(c: ContactHit) {
             if (c.number != null) Text(c.number, color = LocalInk.current.copy(alpha = 0.55f), fontSize = 12.sp)
         }
         if (c.number != null) {
-            RoundAction(Icons.Outlined.Message, "Text") {
+            RoundAction(Icons.AutoMirrored.Outlined.Message, "Text") {
                 context.startSafely(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(c.number))))
             }
             Spacer(Modifier.width(6.dp))

@@ -24,7 +24,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.outlined.MusicNote
-import androidx.compose.material.icons.outlined.ShowChart
+import androidx.compose.material.icons.automirrored.outlined.ShowChart
 import androidx.compose.material.icons.outlined.SportsScore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -227,7 +227,7 @@ fun StocksCard(vm: LauncherViewModel) {
     val settings by vm.settings.collectAsState()
     if (settings.stocks.isEmpty()) return
     LaunchedEffect(Unit) { vm.refreshStocks() }
-    Card("Watchlist", Icons.Outlined.ShowChart) {
+    Card("Watchlist", Icons.AutoMirrored.Outlined.ShowChart) {
         if (quotes.isEmpty()) Text("Getting prices…", color = LocalInk.current.copy(alpha = 0.6f), fontSize = 14.sp)
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             quotes.forEach { q ->

@@ -355,7 +355,10 @@ private fun NetImage(url: String, maxSize: Dp, modifier: Modifier, placeholder: 
         if (placeholder) Box(modifier.background(LocalInk.current.copy(alpha = 0.05f)))
         return
     }
-    val alpha by animateFloatAsState(if (shown != null) 1f else 0f, tween(250), label = "fade")
+    // Fade in images that just downloaded; ones already in memory show at once.
+    var appeared by remember(shown) { mutableStateOf(false) }
+    LaunchedEffect(shown) { appeared = true }
+    val alpha by animateFloatAsState(if (appeared) 1f else 0f, tween(250), label = "fade")
     Image(
         shown.asImageBitmap(), null,
         contentScale = ContentScale.Crop,

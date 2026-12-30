@@ -750,7 +750,11 @@ private fun HomeScreen(
         // Live weather behind the icons: rain, snow, sun rays, stars, fog.
         if (settings.liveWeather && !settings.smoothMode) {
             val wx by vm.weather.collectAsState()
-            LiveWeatherLayer(wx, Modifier.fillMaxSize())
+            val drawerShown by vm.drawerOpen.collectAsState()
+            val overlayShown by vm.overlay.collectAsState()
+            val settingsShown by vm.settingsOpen.collectAsState()
+            // Only animates while Home itself is showing, to save battery.
+            LiveWeatherLayer(wx, Modifier.fillMaxSize(), running = !drawerShown && overlayShown == null && !settingsShown)
         }
         // A soft tick as each page settles.
         val pageView = LocalView.current
@@ -1409,9 +1413,9 @@ private fun AppDrawerBody(
     }
     val showSuggestions = query.isBlank() && suggested.isNotEmpty() && group == null
     val commands = remember(query) { SmartSearch.parse(context, query) }
-    val recent = remember(apps.size, showSuggestions) {
-        if (!showSuggestions) emptyList() else vm.recentlyInstalled().filter { r -> suggested.none { it.key == r.key } }
-    }
+    LaunchedEffect(apps.size) { vm.refreshRecent() }
+    val recentAll by vm.recent.collectAsState()
+    val recent = if (!showSuggestions) emptyList() else recentAll.filter { r -> suggested.none { it.key == r.key } }
     val showGroups = query.isBlank() && groups.isNotEmpty()
     val headerCount = (if (showSuggestions) 2 else 0) + (if (showGroups) 1 else 0)
     val letterIndex = remember(filtered, query, headerCount) {

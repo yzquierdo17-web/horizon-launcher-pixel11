@@ -1249,8 +1249,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun editNote(n: Note) { _editingNote.value = n; showOverlay(Overlay.Note) }
 
     /** Keeps the Horizon glance widget's weather and next-event lines current. */
-    fun pushGlanceWidget() {
+    fun pushGlanceWidget() = viewModelScope.launch(Dispatchers.IO) {
         val ctx = getApplication<Application>()
+        if (!GlanceWidget.anyPlaced(ctx)) return@launch
         val w = _weather.value
         val weatherLine = w?.let { x ->
             "${x.temp}°" + (x.high?.let { h -> x.low?.let { l -> "  ·  H $h°  L $l°" } } ?: "")
@@ -1465,14 +1466,23 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- Recently installed ----------
 
-    /** Apps installed in the last week, newest first (for the drawer's row). */
-    fun recentlyInstalled(): List<AppEntry> {
-        val pm = getApplication<Application>().packageManager
-        val week = System.currentTimeMillis() - 7 * 24 * 3600_000L
-        return _apps.value.filter { !it.isPaused }.mapNotNull { a ->
-            val t = runCatching { pm.getPackageInfo(a.packageName, 0).firstInstallTime }.getOrNull() ?: return@mapNotNull null
-            if (t > week) a to t else null
-        }.sortedByDescending { it.second }.map { it.first }.take(6)
+    private val _recent = MutableStateFlow<List<AppEntry>>(emptyList())
+    /** Apps installed in the last week, newest first (for the drawer's row). Worked out off the main thread. */
+    val recent: StateFlow<List<AppEntry>> = _recent.asStateFlow()
+    private var recentFor = -1
+
+    fun refreshRecent() {
+        val apps = _apps.value
+        if (apps.size == recentFor) return
+        recentFor = apps.size
+        viewModelScope.launch(Dispatchers.IO) {
+            val pm = getApplication<Application>().packageManager
+            val week = System.currentTimeMillis() - 7 * 24 * 3600_000L
+            _recent.value = apps.filter { !it.isPaused }.mapNotNull { a ->
+                val t = runCatching { pm.getPackageInfo(a.packageName, 0).firstInstallTime }.getOrNull() ?: return@mapNotNull null
+                if (t > week) a to t else null
+            }.sortedByDescending { it.second }.map { it.first }.take(6)
+        }
     }
 
     private val _todaySignal = MutableStateFlow(0)

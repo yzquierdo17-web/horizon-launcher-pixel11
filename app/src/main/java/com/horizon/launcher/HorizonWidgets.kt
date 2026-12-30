@@ -28,6 +28,10 @@ class GlanceWidget : AppWidgetProvider() {
         @Volatile var eventLine: String = ""
 
         /** Called by Horizon when the weather or your next meeting changes. */
+        fun anyPlaced(context: Context): Boolean = runCatching {
+            AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, GlanceWidget::class.java)).isNotEmpty()
+        }.getOrDefault(false)
+
         fun update(context: Context, weather: String?, event: String?) {
             weatherLine = weather.orEmpty()
             eventLine = event.orEmpty()

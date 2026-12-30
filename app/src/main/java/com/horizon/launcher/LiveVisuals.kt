@@ -130,7 +130,7 @@ class AuroraWallpaperService : WallpaperService() {
 
 /** Rain, snow or soft sun rays drawn over the wallpaper, behind your icons. */
 @Composable
-fun LiveWeatherLayer(weather: Weather?, modifier: Modifier = Modifier) {
+fun LiveWeatherLayer(weather: Weather?, modifier: Modifier = Modifier, running: Boolean = true) {
     val w = weather ?: return
     val kind = when (w.code) {
         in 51..67, in 80..82 -> "rain"
@@ -141,9 +141,17 @@ fun LiveWeatherLayer(weather: Weather?, modifier: Modifier = Modifier) {
         else -> return
     }
     var t by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(kind) {
-        val start = System.currentTimeMillis()
-        while (true) withFrameMillis { t = System.currentTimeMillis() - start }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(kind, running) {
+        if (!running) return@LaunchedEffect
+        val power = context.getSystemService(android.os.PowerManager::class.java)
+        val start = System.currentTimeMillis() - t
+        // ~30 fps is plenty for drifting particles and halves the work; stop in Battery Saver.
+        while (true) {
+            withFrameMillis { t = System.currentTimeMillis() - start }
+            if (power?.isPowerSaveMode == true) break
+            kotlinx.coroutines.delay(28)
+        }
     }
     // Fixed random-looking drops, so nothing is allocated each frame.
     val seeds = remember { List(70) { i -> ((i * 7919) % 1000) / 1000f to ((i * 104729) % 1000) / 1000f } }

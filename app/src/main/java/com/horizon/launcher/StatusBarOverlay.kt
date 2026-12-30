@@ -287,13 +287,13 @@ private fun NotchDecor(geometry: IslandGeometry, style: EmojiBatteryStyle) {
                 val corner = h * 0.45f
                 val p = Path().apply {
                     moveTo(cx - w / 2 - corner, 0f)
-                    quadraticBezierTo(cx - w / 2, 0f, cx - w / 2, corner)
+                    quadraticTo(cx - w / 2, 0f, cx - w / 2, corner)
                     lineTo(cx - w / 2, h - corner)
-                    quadraticBezierTo(cx - w / 2, h, cx - w / 2 + corner, h)
+                    quadraticTo(cx - w / 2, h, cx - w / 2 + corner, h)
                     lineTo(cx + w / 2 - corner, h)
-                    quadraticBezierTo(cx + w / 2, h, cx + w / 2, h - corner)
+                    quadraticTo(cx + w / 2, h, cx + w / 2, h - corner)
                     lineTo(cx + w / 2, corner)
-                    quadraticBezierTo(cx + w / 2, 0f, cx + w / 2 + corner, 0f)
+                    quadraticTo(cx + w / 2, 0f, cx + w / 2 + corner, 0f)
                     close()
                 }
                 drawPath(p, color)
